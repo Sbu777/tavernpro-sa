@@ -3,7 +3,7 @@ import pandas as pd
 import requests
 from datetime import date
 
-URL = "https://pjfxfjktlfuygexnpoj.supabase.co"
+URL = "https://pjfxffjktlfuygexnpoj.supabase.co"
 KEY = "sb_publishable_rtt27KyRg4XbaoXGzj4EZA_S611-t2V"
 HEADERS = {"apikey": KEY, "Authorization": f"Bearer {KEY}", "Content-Type": "application/json", "Prefer": "return=representation"}
 
