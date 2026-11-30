@@ -1,125 +1,134 @@
 import streamlit as st
 import pandas as pd
 from datetime import date
+from supabase import create_client
 
-st.set_page_config(page_title="TavernPro SA - Badplaas", page_icon="🍺", layout="wide")
+# --- CONNECT TO SUPABASE ---
+URL = "https://pjfxfjktlfuygexnpoj.supabase.co"
+KEY = "sb_publishable_rtt27KyRg4XbaoXGzj4EZA_S611-t2V"
+supabase = create_client(URL, KEY)
 
-st.title("🍺 TavernPro SA - Badplaas Edition")
-st.caption("Stock • Sales • Cash-Up • Profit | Made for Taverns in eManzana")
+st.set_page_config(page_title="TavernPro SA", page_icon="🍺", layout="wide")
+st.markdown("<h1 style='text-align:center;color:#FF6B00;'>🍺 TAVERNPRO SA</h1>", unsafe_allow_html=True)
 
-# --- DEFAULT STOCK FOR BADPLAAS ---
-if "stock" not in st.session_state:
-    st.session_state.stock = pd.DataFrame([
-        ["Castle Lager 750ml", 24, 22.00, 35.00],
-        ["Black Label 750ml", 24, 22.00, 35.00],
-        ["Amstel 750ml", 18, 21.00, 33.00],
-        ["Hansa Pilsener 750ml", 12, 20.00, 32.00],
-        ["Savanna Dry 330ml", 24, 18.00, 30.00],
-        ["Brutal Fruit 275ml", 18, 16.00, 28.00],
-        ["Smirnoff Spin 750ml", 6, 95.00, 150.00],
-        ["Klipdrift Brandy 750ml", 4, 130.00, 200.00],
-        ["Gordon's Gin 750ml", 3, 120.00, 185.00],
-        ["Coke 500ml", 24, 12.00, 20.00],
-        ["Chips Simba", 20, 10.00, 18.00],
-    ], columns=["Product", "Qty", "Cost Price (R)", "Sell Price (R)"])
+if "tavern" not in st.session_state:
+    st.session_state.tavern = None
+if "admin" not in st.session_state:
+    st.session_state.admin = False
 
-if "sales" not in st.session_state:
-    st.session_state.sales = []
+# --- LOGIN / REGISTER ---
+if not st.session_state.tavern and not st.session_state.admin:
+    st.markdown("### 🔐 Login to Your Tavern")
+    tab1, tab2, tab3 = st.tabs(["Login", "Register New Tavern", "Admin"])
+    with tab1:
+        phone = st.text_input("Phone Number", key="l_phone")
+        pwd = st.text_input("Password", type="password", key="l_pwd")
+        if st.button("LOGIN", use_container_width=True):
+            res = supabase.table("taverns").select("*").eq("phone", phone).eq("password", pwd).execute()
+            if res.data:
+                t = res.data[0]
+                if not t["is_active"]:
+                    st.error("⛔ This tavern is LOCKED. Pay subscription to unlock. Call Admin: 082 123 4567")
+                else:
+                    st.session_state.tavern = t
+                    st.rerun()
+            else:
+                st.error("Wrong phone or password")
+    with tab2:
+        name = st.text_input("Tavern Name")
+        owner = st.text_input("Owner Name")
+        r_phone = st.text_input("Phone Number", key="r_phone")
+        r_pwd = st.text_input("Create Password", type="password", key="r_pwd")
+        if st.button("CREATE MY TAVERN - FREE 7 DAYS", use_container_width=True):
+            if name and r_phone and r_pwd:
+                supabase.table("taverns").insert({"tavern_name": name, "owner_name": owner, "phone": r_phone, "password": r_pwd, "is_active": True}).execute()
+                st.success("✅ Tavern created! Now go to Login tab and login.")
+            else:
+                st.error("Fill all fields")
+    with tab3:
+        apwd = st.text_input("Admin Password", type="password")
+        if st.button("ADMIN LOGIN"):
+            if apwd == "admin123":
+                st.session_state.admin = True
+                st.rerun()
+            else:
+                st.error("Wrong admin password")
+    st.stop()
 
-# --- SIDEBAR ---
-menu = st.sidebar.radio("MENU", ["🛒 SELL", "📦 STOCK", "💰 CASH-UP", "📊 PROFIT REPORT"])
-tavern_name = st.sidebar.text_input("Tavern Name", "My Tavern - Badplaas")
-staff = st.sidebar.text_input("Staff on Duty", "Sbusiso")
-today = date.today()
+# --- ADMIN PANEL ---
+if st.session_state.admin:
+    st.markdown("### 👑 ADMIN - All Taverns")
+    if st.button("Logout Admin"):
+        st.session_state.admin = False
+        st.rerun()
+    all_t = supabase.table("taverns").select("*").execute().data
+    for t in all_t:
+        col1, col2, col3 = st.columns([3, 1, 1])
+        col1.write(f"**{t['tavern_name']}** - {t['phone']} - {t['owner_name']}")
+        status = "🟢 ACTIVE" if t["is_active"] else "🔴 LOCKED"
+        col2.write(status)
+        if col3.button("Lock/Unlock", key=f"lock_{t['id']}"):
+            supabase.table("taverns").update({"is_active": not t["is_active"]}).eq("id", t["id"]).execute()
+            st.rerun()
+    st.stop()
 
-# --- SELL PAGE ---
-if menu == "🛒 SELL":
-    st.header("🛒 Sell a Drink")
-    col1, col2 = st.columns(2)
-    with col1:
-        product = st.selectbox("Choose Product", st.session_state.stock["Product"].tolist())
-        qty_sell = st.number_input("How many?", 1, 24, 1)
-        pay = st.selectbox("Payment", ["Cash", "Card", "E-Wallet / Zapper", "Credit (Mkhulu)"])
-    with col2:
-        row = st.session_state.stock[st.session_state.stock["Product"] == product].iloc[0]
-        st.metric("Price Each", f"R{row['Sell Price (R)']:.2f}")
-        st.metric("Total", f"R{row['Sell Price (R)'] * qty_sell:.2f}")
-        st.metric("In Stock", f"{row['Qty']} left")
+# --- TAVERN APP ---
+tavern = st.session_state.tavern
+tid = tavern["id"]
+st.markdown(f"### Welcome, {tavern['tavern_name']} 👋")
+if st.button("Logout"):
+    st.session_state.tavern = None
+    st.rerun()
 
-    if st.button("✅ COMPLETE SALE", use_container_width=True):
-        if row["Qty"] >= qty_sell:
-            idx = st.session_state.stock[st.session_state.stock["Product"] == product].index[0]
-            st.session_state.stock.at[idx, "Qty"] -= qty_sell
-            profit = (row["Sell Price (R)"] - row["Cost Price (R)"]) * qty_sell
-            st.session_state.sales.append({
-                "Date": str(today), "Product": product, "Qty": qty_sell,
-                "Total": row["Sell Price (R)"] * qty_sell, "Profit": profit,
-                "Payment": pay, "Staff": staff
-            })
-            st.success(f"Sold {qty_sell} x {product} = R{row['Sell Price (R)']*qty_sell:.2f} | Profit R{profit:.2f}")
-        else:
-            st.error("Not enough stock! Add stock first.")
+# Load stock
+stock_res = supabase.table("stock").select("*").eq("tavern_id", tid).execute().data
+sales_res = supabase.table("sales").select("*").eq("tavern_id", tid).eq("sale_date", str(date.today())).execute().data
 
-    st.subheader("Today's Sales")
-    if st.session_state.sales:
-        st.dataframe(pd.DataFrame(st.session_state.sales), use_container_width=True)
+tab_a, tab_b, tab_c = st.tabs(["🛒 SELL", "📦 STOCK", "📊 TODAY'S REPORT"])
+
+with tab_a:
+    if not stock_res:
+        st.info("No stock yet. Go to STOCK tab to add.")
     else:
-        st.info("No sales yet today.")
+        for s in stock_res:
+            c1, c2, c3, c4 = st.columns([2, 1, 1, 1])
+            c1.write(f"**{s['product']}** - R{s['sell_price']:.2f} (Left: {s['qty']})")
+            qty = c2.number_input("Qty", min_value=1, max_value=max(1, s["qty"]), key=f"q_{s['id']}")
+            pay = c3.selectbox("Pay", ["Cash", "Card", "EFT"], key=f"p_{s['id']}")
+            if c4.button("SELL", key=f"sell_{s['id']}"):
+                total = qty * s["sell_price"]
+                profit = qty * (s["sell_price"] - s["cost_price"])
+                supabase.table("sales").insert({"tavern_id": tid, "product": s["product"], "qty": qty, "total": total, "profit": profit, "payment": pay, "staff": "Owner", "sale_date": str(date.today())}).execute()
+                supabase.table("stock").update({"qty": s["qty"] - qty}).eq("id", s["id"]).execute()
+                st.success(f"Sold {qty} x {s['product']} = R{total:.2f}")
+                st.rerun()
 
-# --- STOCK PAGE ---
-elif menu == "📦 STOCK":
-    st.header("📦 Stock - Add / Check")
-    st.dataframe(st.session_state.stock, use_container_width=True)
-
-    st.subheader("⚠️ Low Stock Alert")
-    low = st.session_state.stock[st.session_state.stock["Qty"] <= 6]
-    if len(low) > 0:
-        for _, r in low.iterrows():
-            st.warning(f"{r['Product']} - ONLY {r['Qty']} LEFT! Order now.")
+with tab_b:
+    st.markdown("#### Add New Stock")
+    with st.form("add_stock"):
+        prod = st.text_input("Product Name (e.g. Black Label 750ml)")
+        q = st.number_input("Quantity", min_value=1, value=24)
+        cost = st.number_input("Cost Price (what you paid)", min_value=0.0, value=20.0)
+        sell = st.number_input("Sell Price (what customer pays)", min_value=0.0, value=35.0)
+        if st.form_submit_button("ADD STOCK"):
+            supabase.table("stock").insert({"tavern_id": tid, "product": prod, "qty": int(q), "cost_price": cost, "sell_price": sell}).execute()
+            st.success("Stock added!")
+            st.rerun()
+    st.markdown("#### Current Stock")
+    if stock_res:
+        st.dataframe(pd.DataFrame(stock_res)[["product", "qty", "cost_price", "sell_price"]])
     else:
-        st.success("All stock OK!")
+        st.write("No stock")
 
-    st.subheader("➕ Add New Stock")
-    c1, c2, c3, c4 = st.columns(4)
-    with c1: new_name = st.text_input("Product Name")
-    with c2: new_qty = st.number_input("Qty", 0, 500, 12)
-    with c3: new_cost = st.number_input("Cost Price R", 0.0, 500.0, 20.0)
-    with c4: new_sell = st.number_input("Sell Price R", 0.0, 500.0, 35.0)
-    if st.button("Add Stock"):
-        new_row = pd.DataFrame([[new_name, new_qty, new_cost, new_sell]], columns=st.session_state.stock.columns)
-        st.session_state.stock = pd.concat([st.session_state.stock, new_row], ignore_index=True)
-        st.success(f"Added {new_name}")
-
-# --- CASH-UP PAGE ---
-elif menu == "💰 CASH-UP":
-    st.header("💰 Night Cash-Up - Catch Theft")
-    sales_df = pd.DataFrame(st.session_state.sales)
-    expected = sales_df["Total"].sum() if len(sales_df) > 0 else 0
-    st.metric("Expected in Till (From Sales)", f"R{expected:.2f}")
-    cash_counted = st.number_input("Cash Counted in Till (R)", 0.0, 100000.0, 0.0)
-    diff = cash_counted - expected
-    if st.button("Do Cash-Up"):
-        if diff == 0:
-            st.success("✅ PERFECT! Till balances.")
-        elif diff < 0:
-            st.error(f"🚨 SHORTAGE: R{abs(diff):.2f} MISSING! Check staff: {staff}")
-        else:
-            st.info(f"Surplus: R{diff:.2f} extra in till.")
-
-# --- PROFIT PAGE ---
-else:
-    st.header("📊 Profit Report")
-    sales_df = pd.DataFrame(st.session_state.sales)
-    if len(sales_df) > 0:
-        total_sales = sales_df["Total"].sum()
-        total_profit = sales_df["Profit"].sum()
+with tab_c:
+    if sales_res:
+        df = pd.DataFrame(sales_res)
+        total_sales = df["total"].sum()
+        total_profit = df["profit"].sum()
         c1, c2, c3 = st.columns(3)
-        c1.metric("Total Sales Today", f"R{total_sales:.2f}")
-        c2.metric("Total Profit Today", f"R{total_profit:.2f}")
-        c3.metric("Items Sold", f"{sales_df['Qty'].sum()}")
-        st.subheader("Best Seller")
-        best = sales_df.groupby("Product")["Qty"].sum().sort_values(ascending=False)
-        st.bar_chart(best)
-        st.dataframe(sales_df, use_container_width=True)
+        c1.metric("Today's Sales", f"R{total_sales:.2f}")
+        c2.metric("Today's Profit", f"R{total_profit:.2f}")
+        c3.metric("Items Sold", int(df["qty"].sum()))
+        st.dataframe(df[["product", "qty", "total", "profit", "payment"]])
     else:
-        st.info("No sales yet. Go to SELL page.")
+        st.info("No sales today yet. Go sell!")
