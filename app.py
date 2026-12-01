@@ -1,5 +1,5 @@
 import streamlit as st,requests,hashlib
-from datetime import date
+from datetime import date,datetime
 import csv,io,pandas as pd
 try:
  URL=st.secrets.get("SUPABASE_URL","https://pjfxffjktlfuygexnpoj.supabase.co")
@@ -27,18 +27,23 @@ def patch(t,q,d):
 def dele(t,q):
  try:return requests.delete(f"{URL}/rest/v1/{t}?{q}",headers=H,timeout=15).status_code in [200,204]
  except:return False
+def make_slip(tavern,staff,items,total,cash,change):
+ lines=[];lines.append("="*32);lines.append(f"{tavern}");lines.append("TAVERNPRO SA - TILL SLIP");lines.append("="*32);lines.append(f"Date: {datetime.now().strftime('%d/%m/%Y %H:%M')}");lines.append(f"Served by: {staff}");lines.append("-"*32)
+ for b in items:lines.append(f"{b['item']} x{b['qty']} @ R{b['price']:.2f} = R{b['total']:.2f}")
+ lines.append("-"*32);lines.append(f"TOTAL: R{total:.2f}");lines.append(f"CASH: R{cash:.2f}");lines.append(f"CHANGE: R{change:.2f}");lines.append("="*32);lines.append("Thank you! Come again!");lines.append(COPYRIGHT);return "\n".join(lines)
 st.set_page_config(page_title="TavernPro",page_icon="🍺");st.title("🍺 TavernPro SA");st.caption(COPYRIGHT)
 if "user" not in st.session_state:st.session_state.user=None
 if "staff_user" not in st.session_state:st.session_state.staff_user=None
 if "is_admin" not in st.session_state:st.session_state.is_admin=False
+if "basket" not in st.session_state:st.session_state.basket=[]
+if "basket_owner" not in st.session_state:st.session_state.basket_owner=[]
+if "last_slip" not in st.session_state:st.session_state.last_slip=""
+if "last_slip_owner" not in st.session_state:st.session_state.last_slip_owner=""
 menu=st.sidebar.selectbox("Menu",["Staff Dashboard","Logout"] if st.session_state.staff_user else ["Dashboard","Logout"] if st.session_state.user else ["Register Tavern","Tavern Login","Staff Login","Admin Login"])
 st.sidebar.caption(COPYRIGHT)
-if menu=="Logout":st.session_state.user=None;st.session_state.staff_user=None;st.session_state.is_admin=False;st.rerun()
+if menu=="Logout":st.session_state.user=None;st.session_state.staff_user=None;st.session_state.is_admin=False;st.session_state.basket=[];st.session_state.basket_owner=[];st.session_state.last_slip="";st.session_state.last_slip_owner="";st.rerun()
 if menu=="Register Tavern":
- st.header("📝 Register Your Tavern")
- st.warning("💳 STEP 1 - PAY FIRST: Pay R199 to get your Token. No Payment = No Token = No Register.")
- st.info(f"**{PAY_INFO}**")
- st.divider();st.subheader("STEP 2 - Register After Payment")
+ st.header("📝 Register Your Tavern");st.warning("💳 STEP 1 - PAY FIRST: Pay R199 to get your Token. No Payment = No Token = No Register.");st.info(f"**{PAY_INFO}**");st.divider();st.subheader("STEP 2 - Register After Payment")
  code=st.text_input("Invite Token (Given AFTER Payment)").strip();payref=st.text_input("Payment Reference / Proof").strip();tname=st.text_input("Tavern Name");phone=st.text_input("Phone");owner=st.text_input("Owner Name");pin=st.text_input("Create 4-digit PIN",type="password",max_chars=4)
  if st.button("Register Tavern",type="primary"):
   if not all([code,payref,tname,phone,owner,pin]):st.error("Fill ALL fields - Token + Payment Reference required!")
@@ -88,12 +93,10 @@ if menu=="Admin Login":
   for name in an:
    ts=[s for s in alls if s.get("tavern_name")==name];st.write(f"🟢 **{name}** | Total: R{sum(float(s.get('total') or 0) for s in ts):.2f} | Sales: {len(ts)}")
   st.subheader("🏪 All Taverns - CLEAN MODE")
-  st.info("⚠️ Only delete the None / test taverns. Do NOT delete your real Badplaas tavern!")
   for tv in allt:
    b=tv.get("is_active")==False;col1,col2,col3=st.columns([3,1,1]);col1.write(f"🏪 {tv.get('name')} | {tv.get('phone')} | {tv.get('owner')} | {'⛔ BLOCKED' if b else '✅ Active'}")
    if col2.button("✅ Unblock" if b else "🚫 Block",key=f"blk_{tv.get('id')}"):patch("taverns",f"id=eq.{tv.get('id')}",{"is_active":not b});st.rerun()
-   if col3.button("🗑️ Delete",key=f"del_{tv.get('id')}"):
-    dele("taverns",f"id=eq.{tv.get('id')}");st.success(f"Deleted {tv.get('name')}");st.rerun()
+   if col3.button("🗑️ Delete",key=f"del_{tv.get('id')}"):dele("taverns",f"id=eq.{tv.get('id')}");st.success(f"Deleted {tv.get('name')}");st.rerun()
   st.subheader("🎟️ Create Invite Token - ONLY AFTER PAYMENT CONFIRMED");st.warning("⚠️ Do NOT create Token before tavern pays R199 to Capitec 1436442859. Check bank / WhatsApp 0761156354 proof first!");nc=st.text_input("New Token Code",value="00002");nt=st.text_input("Tavern Name for Token");nph=st.text_input("Phone for Token");pay_conf=st.checkbox("✅ I confirm this tavern PAID R199 - I saw proof")
   if st.button("Create Token"):
    if not pay_conf:st.error("Tick the payment confirmation first!")
@@ -104,39 +107,64 @@ if menu=="Admin Login":
 if menu=="Staff Dashboard" and st.session_state.staff_user:
  su=st.session_state.staff_user;tv=su.get("tavern") or {};st.header(f"👋 Hi {su.get('name')} - {tv.get('name')}");st.write(f"Role: {su.get('role')} | SALES ONLY");ms=get("stock",f"select=*&tavern_id=eq.{tv.get('id')}");my=get("sales",f"select=*&tavern_id=eq.{tv.get('id')}");today_sales=[s for s in my if str(s.get("sale_date"))==str(date.today())];today_total=sum(float(s.get("total") or 0) for s in today_sales)
  st.subheader("🧾 Cash Till Today");k1,k2,k3=st.columns(3);k1.metric("💰 Money IN (Sales)",f"R{today_total:.2f}");k2.metric("🧾 No. of Sales",len(today_sales));k3.metric("💵 Cash in Till",f"R{today_total:.2f}")
- t1,t2=st.tabs(["💰 Sell + Change","📷 Scanner Sell + Change"])
+ if st.session_state.last_slip:
+  st.subheader("🧾 LAST SLIP - Print This");st.code(st.session_state.last_slip);st.download_button("📥 Download Slip (TXT)",data=st.session_state.last_slip,file_name="slip.txt",mime="text/plain");st.markdown('<button onclick="window.print()">🖨️ PRINT SLIP</button>',unsafe_allow_html=True)
+ t1,t2,t3=st.tabs(["🛒 BASKET - Multi Item + Change","💰 Single Sell + Change","📷 Scanner Sell + Change"])
  with t1:
+  st.subheader("🛒 Basket - Customer buying 2+ different items");st.info("1) Pick item + Qty > Add  2) Pick next item + Add  3) Enter Cash > Pay > Print Slip")
   if ms:
-   sel=st.selectbox("Item",[x.get("item") for x in ms],key="ss");sq=st.number_input("Qty Sold",min_value=1,value=1,key="sq");it=[x for x in ms if x.get("item")==sel][0];tot=float(it.get("price") or 0)*sq;st.info(f"💰 To Pay: R{tot:.2f}");cash=st.number_input("💵 Cash Given (R)",min_value=0.0,value=float(tot),step=10.0,key="cash1");change=cash-tot;c1,c2,c3=st.columns(3);c1.metric("💰 To Pay",f"R{tot:.2f}");c2.metric("💵 Cash Given",f"R{cash:.2f}");c3.metric("💸 CHANGE",f"R{change:.2f}")
-   if change<0:st.error(f"❌ Short R{abs(change):.2f}")
-   elif change==0:st.success("✅ Exact - No change!")
-   else:st.success(f"✅ Give R{change:.2f} change")
-   if st.button("✅ Record Sale + Change"):
-    if cash<tot:st.error("Cash given less than total!")
-    else:post("sales",{"tavern_id":tv.get("id"),"tavern_name":tv.get("name"),"item":sel,"qty":sq,"total":tot,"sale_date":str(date.today())});patch("stock",f"id=eq.{it.get('id')}",{"qty":int(it.get("qty") or 0)-sq});st.success(f"✅ Sale R{tot:.2f} | Change R{change:.2f}");st.rerun()
+   sel=st.selectbox("Pick Item",[x.get("item") for x in ms],key="b_sel");sq=st.number_input("Qty",min_value=1,value=1,key="b_qty")
+   if st.button("➕ Add to Basket"):
+    it=[x for x in ms if x.get("item")==sel][0];found=False
+    for b in st.session_state.basket:
+     if b["item"]==sel:b["qty"]+=sq;b["total"]=b["qty"]*float(it.get("price") or 0);found=True
+    if not found:st.session_state.basket.append({"item":sel,"qty":sq,"price":float(it.get("price") or 0),"total":sq*float(it.get("price") or 0),"id":it.get("id"),"stock_qty":it.get("qty")})
+    st.rerun()
+   if st.session_state.basket:
+    for i,b in enumerate(st.session_state.basket):st.write(f"{i+1}. {b['item']} x{b['qty']} @ R{b['price']:.2f} = **R{b['total']:.2f}**")
+    btot=sum(b["total"] for b in st.session_state.basket);st.success(f"💰 TOTAL TO PAY: R{btot:.2f}");cash=st.number_input("💵 Cash Given (R)",min_value=0.0,value=float(btot),step=10.0,key="b_cash");ch=cash-btot;c1,c2,c3=st.columns(3);c1.metric("💰 To Pay",f"R{btot:.2f}");c2.metric("💵 Cash Given",f"R{cash:.2f}");c3.metric("💸 CHANGE",f"R{ch:.2f}")
+    if ch<0:st.error(f"❌ Short R{abs(ch):.2f}")
+    elif ch==0:st.success("✅ Exact - No change!")
+    else:st.success(f"✅ Give customer R{ch:.2f} change")
+    cc1,cc2=st.columns(2)
+    if cc1.button("✅ PAY + GIVE CHANGE + SLIP",type="primary"):
+     if cash<btot:st.error("Cash less than total!")
+     else:
+      for b in st.session_state.basket:post("sales",{"tavern_id":tv.get("id"),"tavern_name":tv.get("name"),"item":b["item"],"qty":b["qty"],"total":b["total"],"sale_date":str(date.today())});patch("stock",f"id=eq.{b['id']}",{"qty":int(b["stock_qty"] or 0)-b["qty"]})
+      st.session_state.last_slip=make_slip(tv.get("name"),su.get("name"),st.session_state.basket,btot,cash,ch);st.success(f"✅ Paid R{btot:.2f} | Change R{ch:.2f} | Slip ready above!");st.session_state.basket=[];st.rerun()
+    if cc2.button("🗑️ Clear Basket"):st.session_state.basket=[];st.rerun()
+   else:st.info("Basket empty - Add first item")
   else:st.info("No stock yet")
   for sa in today_sales:st.write(f"{sa.get('item')} x{sa.get('qty')} = R{sa.get('total')}")
  with t2:
-  st.write("📷 Point camera at bottle, OR type barcode");pic=st.camera_input("📷 Scan Barcode",key="staff_cam")
-  if pic:st.success("✅ Photo captured! Type barcode numbers below.")
+  if ms:
+   sel=st.selectbox("Item",[x.get("item") for x in ms],key="ss");sq=st.number_input("Qty Sold",min_value=1,value=1,key="sq");it=[x for x in ms if x.get("item")==sel][0];tot=float(it.get("price") or 0)*sq;cash=st.number_input("💵 Cash Given (R)",min_value=0.0,value=float(tot),step=10.0,key="cash1");change=cash-tot;c1,c2,c3=st.columns(3);c1.metric("💰 To Pay",f"R{tot:.2f}");c2.metric("💵 Cash Given",f"R{cash:.2f}");c3.metric("💸 CHANGE",f"R{change:.2f}")
+   if st.button("✅ Record Sale + Slip"):
+    if cash<tot:st.error("Cash less!")
+    else:post("sales",{"tavern_id":tv.get("id"),"tavern_name":tv.get("name"),"item":sel,"qty":sq,"total":tot,"sale_date":str(date.today())});patch("stock",f"id=eq.{it.get('id')}",{"qty":int(it.get("qty") or 0)-sq});st.session_state.last_slip=make_slip(tv.get("name"),su.get("name"),[{"item":sel,"qty":sq,"price":float(it.get("price") or 0),"total":tot}],tot,cash,change);st.success(f"✅ Sale R{tot:.2f} | Change R{change:.2f} | Slip ready!");st.rerun()
+ with t3:
+  pic=st.camera_input("📷 Scan Barcode",key="staff_cam")
+  if pic:st.success("✅ Photo captured! Type barcode below.")
   bc=st.text_input("Type Barcode",key="sb")
   if bc:
    fnd=[x for x in ms if str(x.get("barcode") or "")==str(bc).strip()]
    if fnd:
-    f=fnd[0];st.success(f"✅ {f.get('item')} — R{f.get('price')} — Left: {f.get('qty')}");q2=st.number_input("Qty",min_value=1,value=1,key="sq2");tot2=float(f.get("price") or 0)*q2;cash2=st.number_input("💵 Cash Given (R)",min_value=0.0,value=float(tot2),step=10.0,key="cash2");ch2=cash2-tot2;c1,c2,c3=st.columns(3);c1.metric("💰 To Pay",f"R{tot2:.2f}");c2.metric("💵 Cash Given",f"R{cash2:.2f}");c3.metric("💸 CHANGE",f"R{ch2:.2f}")
-    if st.button("✅ Sell Scanned + Change"):
-     if cash2<tot2:st.error("Cash less than total!")
-     else:post("sales",{"tavern_id":tv.get("id"),"tavern_name":tv.get("name"),"item":f.get("item"),"qty":q2,"total":tot2,"sale_date":str(date.today())});patch("stock",f"id=eq.{f.get('id')}",{"qty":int(f.get("qty") or 0)-q2});st.success(f"✅ Sale R{tot2:.2f} | Change R{ch2:.2f}");st.rerun()
+    f=fnd[0];st.success(f"✅ {f.get('item')} — R{f.get('price')} — Left: {f.get('qty')}");q2=st.number_input("Qty",min_value=1,value=1,key="sq2");tot2=float(f.get("price") or 0)*q2;cash2=st.number_input("💵 Cash Given (R)",min_value=0.0,value=float(tot2),step=10.0,key="cash2");ch2=cash2-tot2;st.metric("💸 CHANGE",f"R{ch2:.2f}")
+    if st.button("✅ Sell Scanned + Slip"):
+     if cash2<tot2:st.error("Cash less!")
+     else:post("sales",{"tavern_id":tv.get("id"),"tavern_name":tv.get("name"),"item":f.get("item"),"qty":q2,"total":tot2,"sale_date":str(date.today())});patch("stock",f"id=eq.{f.get('id')}",{"qty":int(f.get("qty") or 0)-q2});st.session_state.last_slip=make_slip(tv.get("name"),su.get("name"),[{"item":f.get("item"),"qty":q2,"price":float(f.get("price") or 0),"total":tot2}],tot2,cash2,ch2);st.success("✅ Sold + Slip ready!");st.rerun()
    else:st.warning("Barcode not found")
  st.caption(COPYRIGHT)
 if menu=="Dashboard" and st.session_state.user:
  u=st.session_state.user;st.header(f"Welcome {u.get('name')} 🍻");my_sales=get("sales",f"select=*&tavern_id=eq.{u.get('id')}");my_stock=get("stock",f"select=*&tavern_id=eq.{u.get('id')}");my_staff=get("staff",f"select=*&tavern_id=eq.{u.get('id')}");mt=sum(float(s.get("total") or 0) for s in my_sales);mtd=sum(float(s.get("total") or 0) for s in my_sales if str(s.get("sale_date"))==str(date.today()));sv=sum(float(s.get("price") or 0)*int(s.get("qty") or 0) for s in my_stock);a,b,c=st.columns(3);a.metric("Today's Sales",f"R{mtd:.2f}");b.metric("Total Sales",f"R{mt:.2f}");c.metric("Stock Value",f"R{sv:.2f}")
+ if st.session_state.last_slip_owner:
+  st.subheader("🧾 LAST SLIP");st.code(st.session_state.last_slip_owner);st.download_button("📥 Download Slip",data=st.session_state.last_slip_owner,file_name="slip.txt",mime="text/plain")
  if my_sales:
   df=pd.DataFrame(my_sales);st.write("**💰 Sales per Item**");st.bar_chart(df.groupby("item")["total"].sum());st.write("**📈 Sales per Day**");st.line_chart(df.groupby("sale_date")["total"].sum())
  else:st.info("No sales yet.")
  if my_stock:
   df2=pd.DataFrame(my_stock);st.write("**📦 Stock Left**");st.bar_chart(df2.set_index("item")["qty"])
- tab1,tab2,tab3,tab4,tab5=st.tabs(["📦 Stock","💰 Sales","👥 Staff","📷 Scanner","💳 Payment & Address"])
+ tab1,tab2,tab3,tab4,tab5,tab6=st.tabs(["📦 Stock","🛒 Basket Till + Slip","💰 Sales","👥 Staff","📷 Scanner","💳 Payment & Address"])
  with tab1:
   item=st.text_input("Item");bc2=st.text_input("Barcode");qty=st.number_input("Qty",min_value=1,value=12);cost=st.number_input("Cost Price R",min_value=0.0,value=0.0);price=st.number_input("Sell Price R",min_value=0.0,value=0.0)
   if st.button("Add Stock"):
@@ -147,12 +175,31 @@ if menu=="Dashboard" and st.session_state.user:
   for s in my_stock:w.writerow([u.get("name"),s.get("item"),s.get("barcode") or "",s.get("qty"),s.get("cost"),s.get("price"),float(s.get("price") or 0)*int(s.get("qty") or 0)])
   st.download_button("📥 Download Stock (CSV)",data=buf.getvalue(),file_name=f"{u.get('name')}_stock_{date.today()}.csv",mime="text/csv")
  with tab2:
+  st.subheader("🛒 Basket Till + Slip");st.info("Add all items, Pay once, Slip prints")
+  if my_stock:
+   sel=st.selectbox("Pick Item",[x.get("item") for x in my_stock],key="ob_sel");sq=st.number_input("Qty",min_value=1,value=1,key="ob_qty")
+   if st.button("➕ Add to Basket"):
+    it=[x for x in my_stock if x.get("item")==sel][0];found=False
+    for b in st.session_state.basket_owner:
+     if b["item"]==sel:b["qty"]+=sq;b["total"]=b["qty"]*float(it.get("price") or 0);found=True
+    if not found:st.session_state.basket_owner.append({"item":sel,"qty":sq,"price":float(it.get("price") or 0),"total":sq*float(it.get("price") or 0),"id":it.get("id"),"stock_qty":it.get("qty")})
+    st.rerun()
+   if st.session_state.basket_owner:
+    for b in st.session_state.basket_owner:st.write(f"{b['item']} x{b['qty']} = R{b['total']:.2f}")
+    btot=sum(b["total"] for b in st.session_state.basket_owner);st.success(f"TOTAL: R{btot:.2f}");cash=st.number_input("💵 Cash Given",min_value=0.0,value=float(btot),step=10.0,key="ob_cash");ch=cash-btot;st.metric("💸 CHANGE",f"R{ch:.2f}")
+    if st.button("✅ PAY + SLIP",type="primary"):
+     if cash<btot:st.error("Cash less!")
+     else:
+      for b in st.session_state.basket_owner:post("sales",{"tavern_id":u.get("id"),"tavern_name":u.get("name"),"item":b["item"],"qty":b["qty"],"total":b["total"],"sale_date":str(date.today())});patch("stock",f"id=eq.{b['id']}",{"qty":int(b["stock_qty"] or 0)-b["qty"]})
+      st.session_state.last_slip_owner=make_slip(u.get("name"),u.get("owner"),st.session_state.basket_owner,btot,cash,ch);st.success(f"✅ Paid R{btot:.2f} | Change R{ch:.2f} | Slip ready!");st.session_state.basket_owner=[];st.rerun()
+    if st.button("🗑️ Clear Basket"):st.session_state.basket_owner=[];st.rerun()
+ with tab3:
   if my_stock:
    sel=st.selectbox("Item",[x.get("item") for x in my_stock]);sq=st.number_input("Qty Sold",min_value=1,value=1)
    if st.button("Record Sale"):
     it=[x for x in my_stock if x.get("item")==sel][0];tot=float(it.get("price") or 0)*sq;post("sales",{"tavern_id":u.get("id"),"tavern_name":u.get("name"),"item":sel,"qty":sq,"total":tot,"sale_date":str(date.today())});patch("stock",f"id=eq.{it.get('id')}",{"qty":int(it.get("qty") or 0)-sq});st.success(f"Sale R{tot} recorded!");st.rerun()
   for sa in my_sales:st.write(f"{sa.get('sale_date')} — {sa.get('item')} x{sa.get('qty')} = R{sa.get('total')}")
- with tab3:
+ with tab4:
   st.subheader("👥 Staff Dashboard");st.metric("👥 Total Staff",len(my_staff))
   for sf in my_staff:
    c1,c2=st.columns([3,1]);c1.write(f"👤 {sf.get('name')} — {sf.get('role')} — {sf.get('phone')} — PIN: ****")
@@ -164,7 +211,7 @@ if menu=="Dashboard" and st.session_state.user:
   if st.button("Add Staff"):
    if post("staff",{"tavern_id":u.get("id"),"tavern_name":u.get("name"),"name":sn,"role":sr,"phone":sph,"pin":hash_pin(spn)}):st.success("Staff added! Tell them PIN: "+spn);st.rerun()
    else:st.error("Add Staff FAILED")
- with tab4:
+ with tab5:
   st.subheader("📷 Scanner");pic=st.camera_input("Scan Barcode / QR")
   if pic:st.success("Photo captured.")
   bc=st.text_input("Or type Barcode")
@@ -177,7 +224,7 @@ if menu=="Dashboard" and st.session_state.user:
    else:
     st.warning("Barcode NOT in Stock.");si=st.text_input("Product Name for this Barcode");spr=st.number_input("Sell Price R",min_value=0.0,value=0.0)
     if st.button("Save Scanned Item") and si:post("stock",{"tavern_id":u.get("id"),"tavern_name":u.get("name"),"item":si,"qty":1,"cost":0,"price":spr,"barcode":bc});st.success("Scanned saved!");st.rerun()
- with tab5:
+ with tab6:
   st.subheader("💳 Payment & Addressing");st.write(f"Tavern: **{u.get('name')}** | Phone: {u.get('phone')}")
   if u.get("tavern_address") or u.get("bank_name"):st.success(f"✅ Saved: {u.get('tavern_address') or ''} | {u.get('pay_method') or ''} | {u.get('bank_name') or ''} | {u.get('acc_holder') or ''}")
   else:st.info("No payment details saved yet.")
@@ -186,3 +233,5 @@ if menu=="Dashboard" and st.session_state.user:
    if patch("taverns",f"id=eq.{u.get('id')}",{"tavern_address":addr,"pay_method":pm,"bank_name":bn,"acc_no":an,"acc_holder":ah,"branch_code":br}):st.session_state.user.update({"tavern_address":addr,"pay_method":pm,"bank_name":bn,"acc_no":an,"acc_holder":ah,"branch_code":br});st.success("✅ Saved!");st.rerun()
    else:st.error("Save FAILED")
  st.caption(COPYRIGHT)
+  
+   
