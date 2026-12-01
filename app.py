@@ -87,10 +87,13 @@ if menu=="Admin Login":
   st.subheader("💰 MONEY BOARD");alls=get("sales","select=*");allt=get("taverns","select=*");alltok=get("invite_tokens","select=*");tr=sum(float(s.get("total") or 0) for s in alls);td=sum(float(s.get("total") or 0) for s in alls if str(s.get("sale_date"))==str(date.today()));an=set(s.get("tavern_name") for s in alls if s.get("tavern_name"));c1,c2,c3,c4=st.columns(4);c1.metric("💰 Total Revenue",f"R{tr:.2f}");c2.metric("📅 Today's Sales",f"R{td:.2f}");c3.metric("🏪 Total Taverns",len(allt));c4.metric("🟢 Active Taverns",len(an))
   for name in an:
    ts=[s for s in alls if s.get("tavern_name")==name];st.write(f"🟢 **{name}** | Total: R{sum(float(s.get('total') or 0) for s in ts):.2f} | Sales: {len(ts)}")
-  st.subheader("🏪 All Taverns")
+  st.subheader("🏪 All Taverns - CLEAN MODE")
+  st.info("⚠️ Only delete the None / test taverns. Do NOT delete your real Badplaas tavern!")
   for tv in allt:
-   b=tv.get("is_active")==False;col1,col2=st.columns([3,1]);col1.write(f"🏪 {tv.get('name')} | {tv.get('phone')} | {tv.get('owner')} | {'⛔ BLOCKED' if b else '✅ Active'}")
+   b=tv.get("is_active")==False;col1,col2,col3=st.columns([3,1,1]);col1.write(f"🏪 {tv.get('name')} | {tv.get('phone')} | {tv.get('owner')} | {'⛔ BLOCKED' if b else '✅ Active'}")
    if col2.button("✅ Unblock" if b else "🚫 Block",key=f"blk_{tv.get('id')}"):patch("taverns",f"id=eq.{tv.get('id')}",{"is_active":not b});st.rerun()
+   if col3.button("🗑️ Delete",key=f"del_{tv.get('id')}"):
+    dele("taverns",f"id=eq.{tv.get('id')}");st.success(f"Deleted {tv.get('name')}");st.rerun()
   st.subheader("🎟️ Create Invite Token - ONLY AFTER PAYMENT CONFIRMED");st.warning("⚠️ Do NOT create Token before tavern pays R199 to Capitec 1436442859. Check bank / WhatsApp 0761156354 proof first!");nc=st.text_input("New Token Code",value="00002");nt=st.text_input("Tavern Name for Token");nph=st.text_input("Phone for Token");pay_conf=st.checkbox("✅ I confirm this tavern PAID R199 - I saw proof")
   if st.button("Create Token"):
    if not pay_conf:st.error("Tick the payment confirmation first!")
