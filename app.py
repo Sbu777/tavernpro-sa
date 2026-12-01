@@ -4,7 +4,7 @@ from datetime import date
 
 URL = "https://pjfxffjktlfuygexnpoj.supabase.co"
 # 👇 PASTE THE SAME KEY THAT GAVE YOU 200 HERE 👇
-KEY = "PASTE-YOUR-WORKING-KEY-HERE"
+KEY = "sb_publishable_rtt27KyRg4XbaoXGzj4EZA_S611-t2V"
 HEADERS = {"apikey": KEY, "Authorization": f"Bearer {KEY}", "Content-Type": "application/json", "Prefer": "return=representation"}
 
 def get(t, q="select=*"):
