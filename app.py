@@ -1,28 +1,55 @@
 import streamlit as st
 import requests, urllib.parse, datetime
 
-# ===== CONFIG - PUT YOUR SUPABASE HERE =====
-URL = "https://YOUR-PROJECT.supabase.co"
-KEY = "YOUR-ANON-KEY"
+# ===== YOUR REAL SUPABASE - DO NOT CHANGE =====
+URL = "https://pjfxfjktlfuygexnpoj.supabase.co"
+KEY = "sb_publishable_rtt27KyRg4XbaoXGzj4EZA_S611-t2V2"
 HEADERS = {"apikey": KEY, "Authorization": f"Bearer {KEY}", "Content-Type": "application/json", "Prefer": "return=representation"}
 ADMIN_PASSWORD = "admin123"
 ADMIN_PHONE = "0761156354"
 
+# ===== FIXED HELPERS =====
+class FakeResp:
+    def json(self):
+        return []
+    status_code = 200
+    text = ""
+
 def get(table, q="select=*"):
     try:
-        r = requests.get(f"{URL}/rest/v1/{table}?{q}", headers=HEADERS, timeout=10)
+        r = requests.get(f"{URL}/rest/v1/{table}?{q}", headers=HEADERS, timeout=15)
         return r
     except Exception as e:
-        return type('obj', (object,), {'json': lambda: []})()
+        return FakeResp()
+
+def safe_json(resp):
+    try:
+        j = resp.json()
+        if isinstance(j, list):
+            return j
+        if isinstance(j, dict):
+            return [j]
+        return []
+    except:
+        return []
 
 def insert(table, data):
-    return requests.post(f"{URL}/rest/v1/{table}", headers=HEADERS, json=data, timeout=10)
+    try:
+        return requests.post(f"{URL}/rest/v1/{table}", headers=HEADERS, json=data, timeout=15)
+    except:
+        return FakeResp()
 
 def patch(table, q, data):
-    return requests.patch(f"{URL}/rest/v1/{table}?{q}", headers=HEADERS, json=data, timeout=10)
+    try:
+        return requests.patch(f"{URL}/rest/v1/{table}?{q}", headers=HEADERS, json=data, timeout=15)
+    except:
+        return FakeResp()
 
 def delete(table, q):
-    return requests.delete(f"{URL}/rest/v1/{table}?{q}", headers=HEADERS, timeout=10)
+    try:
+        return requests.delete(f"{URL}/rest/v1/{table}?{q}", headers=HEADERS, timeout=15)
+    except:
+        return FakeResp()
 
 st.set_page_config(page_title="TavernPro SA", page_icon="🍺", layout="wide")
 st.markdown("# 🍺 TavernPro SA")
@@ -43,9 +70,7 @@ if not st.session_state.role:
         phone = st.text_input("Tavern Phone", key="o_phone")
         pwd = st.text_input("Owner Password", type="password", key="o_pwd")
         if st.button("Login as Owner"):
-            r = get("taverns", f"phone=eq.{urllib.parse.quote(phone)}&password=eq.{urllib.parse.quote(pwd)}&select=*")
-            try: lst = r.json()
-            except: lst = []
+            lst = safe_json(get("taverns", f"phone=eq.{urllib.parse.quote(phone)}&password=eq.{urllib.parse.quote(pwd)}&select=*"))
             if lst:
                 if not lst[0].get("is_active", True):
                     st.error("⛔ This tavern is LOCKED. Pay R199 Token to unlock. Contact Admin.")
@@ -64,9 +89,7 @@ if not st.session_state.role:
         s_pin = st.text_input("Staff PIN", type="password", max_chars=4, key="s_pin")
         st.warning("Forgot PIN? Ask your BOSS (Owner). Only Boss can see PINs. Do NOT ask Admin.")
         if st.button("Login as Staff"):
-            tr = get("taverns", f"phone=eq.{urllib.parse.quote(tphone)}&select=*")
-            try: tav_list = tr.json()
-            except: tav_list = []
+            tav_list = safe_json(get("taverns", f"phone=eq.{urllib.parse.quote(tphone)}&select=*"))
             if not tav_list:
                 st.error("Tavern not found. Check phone.")
             else:
@@ -74,12 +97,9 @@ if not st.session_state.role:
                 if not tav.get("is_active", True):
                     st.error("⛔ Tavern LOCKED. Ask Boss to pay Token.")
                 else:
-                    # FIXED: fetch all staff, compare in Python - fixes 0000 bug + spaces + capitals
-                    sr = get("staff", f"tavern_id=eq.{tav['id']}&select=*")
-                    try: staff_list = sr.json()
-                    except: staff_list = []
+                    staff_list = safe_json(get("staff", f"tavern_id=eq.{tav['id']}&select=*"))
                     found = None
-                    for s in staff_list if isinstance(staff_list, list) else []:
+                    for s in staff_list:
                         if str(s.get("name","")).strip().lower() == s_name.strip().lower() and str(s.get("pin","")).strip() == s_pin.strip():
                             found = s
                             break
@@ -100,12 +120,11 @@ if not st.session_state.role:
             token = st.text_input("Token / Proof Code (from Admin after payment)")
             if st.form_submit_button("Register Tavern"):
                 if tn and on and ph and pw:
-                    # Check token if provided - for now allow if token exists, admin activates
                     r = insert("taverns", {"tavern_name": tn.strip(), "owner_name": on.strip(), "phone": ph.strip(), "password": pw.strip(), "location": loc.strip(), "is_active": True})
-                    if r.status_code in [200,201]:
+                    if getattr(r, "status_code", 0) in [200,201]:
                         st.success("Registered! Now login as Owner.")
                     else:
-                        st.error(f"Failed: {r.text[:200]}")
+                        st.error(f"Failed: {getattr(r,'text','')[:200]}")
                 else:
                     st.error("Fill all fields")
 
@@ -133,45 +152,39 @@ if role == "admin":
     st.markdown("## 🛡️ MY MONEY DASHBOARD - Admin Only")
     if st.button("Logout Admin"):
         st.session_state.role = None; st.rerun()
-    # Fetch all
-    all_t = get("taverns", "select=*").json()
-    all_sales = get("sales", "select=*").json() if True else []
-    # Token money: count taverns with token_paid? Use taverns count * 199 for demo, but show real
-    # Try tokens table
+    all_t = safe_json(get("taverns", "select=*"))
+    all_sales = safe_json(get("sales", "select=*"))
     try:
-        tokens = get("tokens", "select=*").json()
-        token_money = len(tokens)*199 if isinstance(tokens, list) else 0
+        tokens = safe_json(get("tokens", "select=*"))
+        token_money = len(tokens)*199 if tokens else 0
     except:
         token_money = 0
-    total_sales = sum(float(s.get("total",0) or 0) for s in all_sales) if isinstance(all_sales, list) else 0
-    # Profit calc: assume 30% margin if no cost stored
-    total_profit = sum(float(s.get("profit",0) or 0) for s in all_sales) if isinstance(all_sales, list) and all_sales and "profit" in all_sales[0] else total_sales*0.38
+    total_sales = sum(float(s.get("total",0) or 0) for s in all_sales) if all_sales else 0
+    total_profit = sum(float(s.get("profit",0) or 0) for s in all_sales) if all_sales and "profit" in all_sales[0] else total_sales*0.38
 
     c1,c2,c3,c4,c5 = st.columns(5)
     c1.metric("💰 Token Money", f"R{token_money}")
-    c2.metric("🍺 Total Taverns", len(all_t) if isinstance(all_t, list) else 0)
-    c3.metric("🟢 Active", len([t for t in all_t if t.get("is_active")]) if isinstance(all_t, list) else 0)
-    c4.metric("🔴 Locked", len([t for t in all_t if not t.get("is_active")]) if isinstance(all_t, list) else 0)
+    c2.metric("🍺 Total Taverns", len(all_t))
+    c3.metric("🟢 Active", len([t for t in all_t if t.get("is_active")]))
+    c4.metric("🔴 Locked", len([t for t in all_t if not t.get("is_active")]))
     c5.metric("🛒 All Sales", f"R{total_sales:.2f}")
     st.metric("📈 All Profit", f"R{total_profit:.2f}")
 
     st.markdown("#### All Taverns - Lock / Unlock / Reset Owner Password")
-    if isinstance(all_t, list):
-        for t in all_t:
-            col1, col2, col3, col4 = st.columns([3,1,1,2])
-            col1.write(f"**{t['tavern_name']}** - {t['phone']} - Owner: {t.get('owner_name','')} - Owner PWD: **{t.get('password','')}**")
-            col2.write("🟢 ACTIVE" if t.get("is_active") else "🔴 LOCKED")
-            if col3.button("Lock/Unlock", key=f"lock_{t['id']}"):
-                patch("taverns", f"id=eq.{t['id']}", {"is_active": not t.get("is_active", True)})
-                st.rerun()
-            new_pwd_admin = col4.text_input("New PWD", key=f"admin_pwd_{t['id']}", placeholder="Reset Owner PWD?")
-            if col4.button("Reset PWD", key=f"reset_{t['id']}"):
-                if new_pwd_admin:
-                    patch("taverns", f"id=eq.{t['id']}", {"password": new_pwd_admin.strip()})
-                    st.success(f"Password for {t['tavern_name']} changed to {new_pwd_admin}"); st.rerun()
+    for t in all_t:
+        col1, col2, col3, col4 = st.columns([3,1,1,2])
+        col1.write(f"**{t['tavern_name']}** - {t['phone']} - Owner: {t.get('owner_name','')} - Owner PWD: **{t.get('password','')}**")
+        col2.write("🟢 ACTIVE" if t.get("is_active") else "🔴 LOCKED")
+        if col3.button("Lock/Unlock", key=f"lock_{t['id']}"):
+            patch("taverns", f"id=eq.{t['id']}", {"is_active": not t.get("is_active", True)})
+            st.rerun()
+        new_pwd_admin = col4.text_input("New PWD", key=f"admin_pwd_{t['id']}", placeholder="Reset Owner PWD?")
+        if col4.button("Reset PWD", key=f"reset_{t['id']}"):
+            if new_pwd_admin:
+                patch("taverns", f"id=eq.{t['id']}", {"password": new_pwd_admin.strip()})
+                st.success(f"Password for {t['tavern_name']} changed to {new_pwd_admin}"); st.rerun()
     st.markdown("#### Sales Per Tavern")
-    if isinstance(all_sales, list) and all_sales:
-        # Group by tavern_id
+    if all_sales:
         from collections import defaultdict
         agg = defaultdict(float)
         for s in all_sales:
@@ -183,24 +196,21 @@ if role == "admin":
 # ============ OWNER / STAFF TABS ============
 tabs = st.tabs(["🛒 Sell", "📦 Stock", "📊 Sales", "💰 Money", "🧾 Expenses", "👥 Staff", "⚙️ Settings"])
 
-# SELL TAB
 with tabs[0]:
     st.markdown("### 🛒 Sell")
-    stock = get("stock", f"tavern_id=eq.{tid}&select=*").json()
-    if isinstance(stock, list):
-        for item in stock:
-            col1, col2, col3 = st.columns([3,1,1])
-            col1.write(f"**{item['item_name']}** - R{item['price']} - Stock: {item['quantity']}")
-            qty = col2.number_input("Qty", min_value=1, max_value=int(item['quantity'] or 1), key=f"qty_{item['id']}")
-            if col3.button("Sell", key=f"sell_{item['id']}"):
-                total = float(item['price'])*qty
-                insert("sales", {"tavern_id": tid, "item_name": item['item_name'], "quantity": qty, "price": float(item['price']), "total": total, "staff_name": st.session_state.staff['name'] if st.session_state.staff else "Owner", "date": str(datetime.date.today())})
-                patch("stock", f"id=eq.{item['id']}", {"quantity": int(item['quantity'])-qty})
-                st.success(f"Sold {qty} x {item['item_name']} = R{total}"); st.rerun()
-    else:
+    stock = safe_json(get("stock", f"tavern_id=eq.{tid}&select=*"))
+    for item in stock:
+        col1, col2, col3 = st.columns([3,1,1])
+        col1.write(f"**{item['item_name']}** - R{item['price']} - Stock: {item['quantity']}")
+        qty = col2.number_input("Qty", min_value=1, max_value=int(item['quantity'] or 1), key=f"qty_{item['id']}")
+        if col3.button("Sell", key=f"sell_{item['id']}"):
+            total = float(item['price'])*qty
+            insert("sales", {"tavern_id": tid, "item_name": item['item_name'], "quantity": qty, "price": float(item['price']), "total": total, "staff_name": st.session_state.staff['name'] if st.session_state.staff else "Owner", "date": str(datetime.date.today())})
+            patch("stock", f"id=eq.{item['id']}", {"quantity": int(item['quantity'])-qty})
+            st.success(f"Sold {qty} x {item['item_name']} = R{total}"); st.rerun()
+    if not stock:
         st.info("No stock yet. Add stock in Stock tab.")
 
-# STOCK TAB
 with tabs[1]:
     st.markdown("### 📦 Stock")
     with st.form("add_stock"):
@@ -211,19 +221,17 @@ with tabs[1]:
         if st.form_submit_button("Add Stock"):
             insert("stock", {"tavern_id": tid, "item_name": iname, "price": iprice, "cost": icost, "quantity": int(iqty)})
             st.success("Stock added"); st.rerun()
-    stock = get("stock", f"tavern_id=eq.{tid}&select=*").json()
-    if isinstance(stock, list):
-        for item in stock:
-            c1,c2,c3 = st.columns([3,1,1])
-            c1.write(f"{item['item_name']} - R{item['price']} - Qty: {item['quantity']}")
-            if c3.button("Delete", key=f"delstock_{item['id']}"):
-                delete("stock", f"id=eq.{item['id']}"); st.rerun()
+    stock = safe_json(get("stock", f"tavern_id=eq.{tid}&select=*"))
+    for item in stock:
+        c1,c2,c3 = st.columns([3,1,1])
+        c1.write(f"{item['item_name']} - R{item['price']} - Qty: {item['quantity']}")
+        if c3.button("Delete", key=f"delstock_{item['id']}"):
+            delete("stock", f"id=eq.{item['id']}"); st.rerun()
 
-# SALES TAB
 with tabs[2]:
     st.markdown("### 📊 Sales")
-    sales = get("sales", f"tavern_id=eq.{tid}&select=*&order=date.desc").json()
-    if isinstance(sales, list) and sales:
+    sales = safe_json(get("sales", f"tavern_id=eq.{tid}&select=*&order=date.desc"))
+    if sales:
         tot = sum(float(s.get("total",0) or 0) for s in sales)
         st.metric("Total Sales", f"R{tot:.2f}")
         for s in sales[:50]:
@@ -231,16 +239,14 @@ with tabs[2]:
     else:
         st.info("No sales yet.")
 
-# MONEY TAB
 with tabs[3]:
     st.markdown("### 💰 Money")
-    sales = get("sales", f"tavern_id=eq.{tid}&select=*").json()
-    tot = sum(float(s.get("total",0) or 0) for s in sales) if isinstance(sales, list) else 0
+    sales = safe_json(get("sales", f"tavern_id=eq.{tid}&select=*"))
+    tot = sum(float(s.get("total",0) or 0) for s in sales) if sales else 0
     st.metric("Total Sales", f"R{tot:.2f}")
     st.metric("Estimated Profit (38%)", f"R{tot*0.38:.2f}")
     st.info("Profit = Sales - Cost. Add cost price in Stock to get exact profit.")
 
-# EXPENSES TAB
 with tabs[4]:
     st.markdown("### 🧾 Expenses")
     with st.form("exp"):
@@ -249,12 +255,10 @@ with tabs[4]:
         if st.form_submit_button("Add Expense"):
             insert("expenses", {"tavern_id": tid, "name": ename, "amount": eamt, "date": str(datetime.date.today())})
             st.success("Expense added"); st.rerun()
-    exps = get("expenses", f"tavern_id=eq.{tid}&select=*").json()
-    if isinstance(exps, list):
-        for e in exps:
-            st.write(f"{e.get('date')} - {e.get('name')} - R{e.get('amount')}")
+    exps = safe_json(get("expenses", f"tavern_id=eq.{tid}&select=*"))
+    for e in exps:
+        st.write(f"{e.get('date')} - {e.get('name')} - R{e.get('amount')}")
 
-# STAFF TAB - BOSS ONLY FULL VERSION
 with tabs[5]:
     if role != "owner":
         st.error("Only Owner (Boss) can see Staff. Staff cannot see other staff PINs.")
@@ -272,9 +276,7 @@ with tabs[5]:
                     st.error("Enter name and PIN")
         st.markdown("---")
         st.markdown("#### 📋 All Your Staff + Their PINs (Boss Only)")
-        sr = get("staff", f"tavern_id=eq.{tid}&select=*")
-        try: staff_list = sr.json()
-        except: staff_list = []
+        staff_list = safe_json(get("staff", f"tavern_id=eq.{tid}&select=*"))
         if not staff_list:
             st.info("No staff yet. Add your first staff above.")
         else:
@@ -311,7 +313,6 @@ with tabs[5]:
                 st.error("Type a new password first")
         st.warning("Forgot Owner Password? Call TavernPro Admin - Only Admin can reset it for you.")
 
-# SETTINGS TAB
 with tabs[6]:
     st.markdown("### ⚙️ Settings")
     st.write(f"Tavern: {tavern['tavern_name']}")
