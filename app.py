@@ -33,18 +33,27 @@ def make_slip(tavern,staff,items,total,cash,change):
  lines.append("-"*32);lines.append(f"TOTAL: R{total:.2f}");lines.append(f"CASH: R{cash:.2f}");lines.append(f"CHANGE: R{change:.2f}");lines.append("="*32);lines.append("Thank you! Come again! - TavernPro SA");return "\n".join(lines)
 def live_scanner(key):
  st.markdown(f"""
- <div style="background:#111;padding:10px;border-radius:10px;text-align:center;color:white">
- <h3>📷 LIVE SCAN - Point at Bottle Barcode</h3>
- <p>Allow Camera > Point at barcode > It will show code below AUTOMATICALLY</p>
- <div id="reader-{key}" style="width:100%;max-width:400px;margin:auto;background:white"></div>
- <h2 id="result-{key}" style="color:#00FF00">Waiting for barcode...</h2>
- <p style="font-size:12px">After scan, COPY the number above and paste in Barcode box below. On Bluetooth scanner, it types automatically.</p>
+ <div style="background:#111;padding:12px;border-radius:12px;text-align:center;color:white">
+ <h3>📷 LIVE SCAN - Camera OFF until you press START</h3>
+ <p>Camera will NOT open by itself. Click START only when you want to scan.</p>
+ <button id="start-{key}" style="background:#00C853;color:white;font-size:18px;padding:12px 20px;border:none;border-radius:10px;cursor:pointer">▶️ START SCAN</button>
+ <button id="stop-{key}" style="background:#FF3D00;color:white;font-size:18px;padding:12px 20px;border:none;border-radius:10px;cursor:pointer;margin-left:10px">⏹️ STOP SCAN</button>
+ <div id="reader-{key}" style="width:100%;max-width:400px;margin:10px auto;background:white"></div>
+ <h2 id="result-{key}" style="color:#00FF00">Camera OFF - Press START to scan</h2>
+ <p style="font-size:12px">After scan, COPY number above and paste in box below. Bluetooth scanner types automatically, no camera needed.</p>
  </div>
  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
  <script>
- function onScan{key}(decodedText){{ document.getElementById('result-{key}').innerText = '✅ SCANNED: ' + decodedText; navigator.clipboard.writeText(decodedText); }}
- let scanner{key} = new Html5QrcodeScanner("reader-{key}", {{fps:10, qrbox:250}});
- scanner{key}.render(onScan{key});
+ let scanner{key}=null;
+ document.getElementById('start-{key}').onclick = function(){{
+   if(scanner{key}) return;
+   document.getElementById('result-{key}').innerText='📷 Camera ON - Point at barcode...';
+   scanner{key} = new Html5QrcodeScanner("reader-{key}", {{fps:10, qrbox:250}});
+   scanner{key}.render(function(decodedText){{ document.getElementById('result-{key}').innerText='✅ SCANNED: '+decodedText; try{{navigator.clipboard.writeText(decodedText);}}catch(e){{}} }});
+ }};
+ document.getElementById('stop-{key}').onclick = function(){{
+   if(scanner{key}){{ scanner{key}.clear(); scanner{key}=null; document.getElementById('result-{key}').innerText='Camera OFF - Press START to scan'; }}
+ }};
  </script>
  """,unsafe_allow_html=True)
 st.set_page_config(page_title="TavernPro",page_icon="🍺");st.title("🍺 TavernPro SA - MADE FOR TAVERNS");st.caption("🔥 Not for coffee shops. Not for clothing. BUILT FOR TAVERNS. "+COPYRIGHT)
@@ -159,7 +168,7 @@ if menu=="Staff Dashboard" and st.session_state.staff_user:
     if cash<tot:st.error("Cash less!")
     else:post("sales",{"tavern_id":tv.get("id"),"tavern_name":tv.get("name"),"item":sel,"qty":sq,"total":tot,"sale_date":str(date.today())});patch("stock",f"id=eq.{it.get('id')}",{"qty":int(it.get("qty") or 0)-sq});st.session_state.last_slip=make_slip(tv.get("name"),su.get("name"),[{"item":sel,"qty":sq,"price":float(it.get("price") or 0),"total":tot}],tot,cash,change);st.success(f"✅ Sale R{tot:.2f} | Change R{change:.2f} | Slip ready!");st.rerun()
  with t3:
-  st.subheader("📷 LIVE SCAN - BEATS YOCO SPEED");st.info("🔫 Bluetooth scanner? Just scan - it types alone! 📷 Phone camera? Use LIVE SCAN below, copy number, paste in box.")
+  st.subheader("📷 LIVE SCAN - Camera OFF until START");st.info("Camera stays OFF. Click START only when you want to scan. Bluetooth scanner needs NO camera.")
   live_scanner("staff")
   bc=st.text_input("🔫 Scan here - Bluetooth scanner types here OR paste LIVE SCAN number",key="sb",placeholder="Point scanner here and scan...").strip()
   if bc:
@@ -236,7 +245,7 @@ if menu=="Dashboard" and st.session_state.user:
    if post("staff",{"tavern_id":u.get("id"),"tavern_name":u.get("name"),"name":sn,"role":sr,"phone":sph,"pin":hash_pin(spn)}):st.success("Staff added! Tell them PIN: "+spn);st.rerun()
    else:st.error("Add Staff FAILED")
  with tab5:
-  st.subheader("📷 LIVE SCAN - Owner");live_scanner("owner")
+  st.subheader("📷 LIVE SCAN - Owner - Camera OFF until START");live_scanner("owner")
   bc=st.text_input("🔫 Scan here OR paste LIVE SCAN number",key="obc")
   if bc:
    fnd=[x for x in my_stock if str(x.get("barcode") or "")==str(bc).strip()]
