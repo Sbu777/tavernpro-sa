@@ -25,7 +25,6 @@ def patch(t, q, d):
         r = requests.patch(f"{URL}/rest/v1/{t}?{q}", headers=HEADERS, json=d, timeout=15)
         return r.status_code in [200,204]
     except: return False
-# --- EDIT: FIRE helper ---
 def delete_row(t, q):
     try:
         r = requests.delete(f"{URL}/rest/v1/{t}?{q}", headers=HEADERS, timeout=15)
@@ -77,22 +76,31 @@ if menu=="Tavern Login":
         elif rows[0].get("is_active") == False: st.error("⛔ This tavern is BLOCKED. Contact Admin to unblock.")
         else: st.session_state.user=rows[0]; st.rerun()
 
+# --- EDITED: STAFF LOGIN FIX - compares PIN in Python, works for number or text PIN ---
 if menu=="Staff Login":
     st.header("👥 Staff Login - Sales Only")
     st.write("Staff can only do Sales + Scanner. They cannot see Stock, Staff, Payment or Admin.")
-    tavern_phone = st.text_input("Tavern Phone (your boss's phone)")
-    staff_phone = st.text_input("Your Staff Phone")
-    staff_pin = st.text_input("Your Staff PIN", type="password", max_chars=4)
+    tavern_phone = st.text_input("Tavern Phone (your boss's phone)").strip()
+    staff_phone = st.text_input("Your Staff Phone").strip()
+    staff_pin = st.text_input("Your Staff PIN", type="password", max_chars=4).strip()
     if st.button("Staff Login"):
         taverns = get("taverns", f"select=*&phone=eq.{tavern_phone}")
         if not taverns: st.error("Tavern phone not found")
         elif taverns[0].get("is_active")==False: st.error("⛔ Tavern is BLOCKED")
         else:
             tid = taverns[0].get("id")
-            staff_rows = get("staff", f"select=*&tavern_id=eq.{tid}&phone=eq.{staff_phone}&pin=eq.{staff_pin}")
-            if not staff_rows: st.error("Wrong staff phone / PIN. Ask owner to check your PIN in Staff tab.")
+            staff_rows = get("staff", f"select=*&tavern_id=eq.{tid}&phone=eq.{staff_phone}")
+            if not staff_rows:
+                staff_rows = get("staff", f"select=*&phone=eq.{staff_phone}")
+            matched = None
+            for s in staff_rows:
+                if str(s.get("pin") or "").strip() == str(staff_pin).strip():
+                    matched = s
+                    break
+            if not matched:
+                st.error(f"Wrong staff phone / PIN. Found {len(staff_rows)} staff with that phone. Ask owner to check PIN in Staff tab.")
             else:
-                st.session_state.staff_user = {**staff_rows[0], "tavern": taverns[0]}
+                st.session_state.staff_user = {**matched, "tavern": taverns[0]}
                 st.rerun()
 
 if menu=="Admin Login":
@@ -257,7 +265,6 @@ if menu=="Dashboard" and st.session_state.user:
                 st.success(f"Sale R{total} recorded!"); st.rerun()
         for sa in my_sales:
             st.write(f"{sa.get('sale_date')} — {sa.get('item')} x{sa.get('qty')} = R{sa.get('total')}")
-    # --- EDIT: STAFF + FIRE ---
     with tab3:
         st.subheader("👥 Staff Dashboard")
         st.metric("👥 Total Staff", len(my_staff))
