@@ -124,6 +124,7 @@ if menu=="Dashboard" and st.session_state.user:
     st.header(f"Welcome {u.get('name')} 🍻")
     my_sales = get("sales", f"select=*&tavern_id=eq.{u.get('id')}")
     my_stock = get("stock", f"select=*&tavern_id=eq.{u.get('id')}")
+    my_staff = get("staff", f"select=*&tavern_id=eq.{u.get('id')}")
     my_total = sum(float(s.get("total") or 0) for s in my_sales)
     my_today = sum(float(s.get("total") or 0) for s in my_sales if str(s.get("sale_date"))==str(date.today()))
     stock_val = sum(float(s.get("price") or 0)*int(s.get("qty") or 0) for s in my_stock)
@@ -171,15 +172,32 @@ if menu=="Dashboard" and st.session_state.user:
                 st.success(f"Sale R{total} recorded!"); st.rerun()
         for sa in my_sales:
             st.write(f"{sa.get('sale_date')} — {sa.get('item')} x{sa.get('qty')} = R{sa.get('total')}")
+    # --- EDIT 1: STAFF DASHBOARD ---
     with tab3:
+        st.subheader("👥 Staff Dashboard")
+        st.metric("👥 Total Staff", len(my_staff))
+        if not my_staff:
+            st.info("No staff yet. Add your first staff below.")
+        else:
+            for sf in my_staff:
+                st.write(f"👤 {sf.get('name')} — {sf.get('role')} — {sf.get('phone')}")
+            # Download Staff
+            sbuf = io.StringIO()
+            sw = csv.writer(sbuf)
+            sw.writerow(["Tavern", "Name", "Role", "Phone"])
+            for sf in my_staff:
+                sw.writerow([u.get("name"), sf.get("name"), sf.get("role"), sf.get("phone")])
+            st.download_button("📥 Download Staff (CSV)", data=sbuf.getvalue(), file_name=f"{u.get('name')}_staff_{date.today()}.csv", mime="text/csv")
+        st.divider()
+        st.subheader("➕ Add Staff")
         sname = st.text_input("Staff Name")
         srole = st.text_input("Role")
         sphone = st.text_input("Staff Phone")
         if st.button("Add Staff"):
-            post("staff", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "name": sname, "role": srole, "phone": sphone})
-            st.success("Staff added!"); st.rerun()
-        for sf in get("staff", f"select=*&tavern_id=eq.{u.get('id')}"):
-            st.write(f"👤 {sf.get('name')} — {sf.get('role')} — {sf.get('phone')}")
+            if post("staff", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "name": sname, "role": srole, "phone": sphone}):
+                st.success("Staff added!"); st.rerun()
+            else:
+                st.error("❌ Add Staff FAILED - check staff table columns in Supabase.")
     with tab4:
         st.subheader("📷 Scanner")
         st.write("Scan a product barcode / QR with your phone camera, or type it below.")
@@ -206,18 +224,32 @@ if menu=="Dashboard" and st.session_state.user:
                         post("stock", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "item": scan_item, "qty": 1, "cost": 0, "price": scan_price, "barcode": barcode})
                         st.success(f"Scanned {scan_item} saved with barcode {barcode}!"); st.rerun()
                     else: st.error("Type product name")
+    # --- EDIT 2: PAYMENT REAL SAVE ---
     with tab5:
         st.subheader("💳 Payment & Addressing")
         st.write(f"Tavern: **{u.get('name')}** | Phone: {u.get('phone')}")
-        pay_method = st.selectbox("Payment Method", ["Cash", "Card", "EFT / Bank Transfer", "PayFast", "SnapScan / Zapper"])
-        tavern_address = st.text_input("Tavern Address / Location", value="")
-        bank_name = st.text_input("Bank Name")
-        acc_no = st.text_input("Account Number")
-        acc_holder = st.text_input("Account Holder")
-        branch = st.text_input("Branch Code")
+        # Show what is already saved
+        if u.get("tavern_address") or u.get("bank_name"):
+            st.success(f"✅ Saved: {u.get('tavern_address') or ''} | {u.get('pay_method') or ''} | {u.get('bank_name') or ''} | Holder: {u.get('acc_holder') or ''}")
+        else:
+            st.info("No payment details saved yet. Fill below and Save.")
+        pay_options = ["Cash", "Card", "EFT / Bank Transfer", "PayFast", "SnapScan / Zapper"]
+        cur_pay = u.get("pay_method") if u.get("pay_method") in pay_options else "Cash"
+        pay_method = st.selectbox("Payment Method", pay_options, index=pay_options.index(cur_pay))
+        tavern_address = st.text_input("Tavern Address / Location", value=u.get("tavern_address") or "")
+        bank_name = st.text_input("Bank Name", value=u.get("bank_name") or "")
+        acc_no = st.text_input("Account Number", value=u.get("acc_no") or "")
+        acc_holder = st.text_input("Account Holder", value=u.get("acc_holder") or "")
+        branch = st.text_input("Branch Code", value=u.get("branch_code") or "")
         if st.button("Save Payment Details"):
-            st.success(f"Saved! Customers can pay via {pay_method} to {acc_holder} - {bank_name} {acc_no}")
-            st.write(f"📍 Address on receipts: {tavern_address}")
-            st.write(f"💳 Payment: {pay_method} | {bank_name} | Acc: {acc_no} | Holder: {acc_holder} | Branch: {branch}")
-        
-        
+            ok = patch("taverns", f"id=eq.{u.get('id')}", {"tavern_address": tavern_address, "pay_method": pay_method, "bank_name": bank_name, "acc_no": acc_no, "acc_holder": acc_holder, "branch_code": branch})
+            if ok:
+                # Update session so it shows immediately
+                st.session_state.user.update({"tavern_address": tavern_address, "pay_method": pay_method, "bank_name": bank_name, "acc_no": acc_no, "acc_holder": acc_holder, "branch_code": branch})
+                st.success(f"✅ Saved to Supabase! Customers can pay via {pay_method} to {acc_holder} - {bank_name}")
+                st.rerun()
+            else:
+                st.error("❌ Save FAILED - run the ALTER TABLE taverns SQL first (see top).")
+   
+               
+       
