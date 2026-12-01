@@ -1,6 +1,8 @@
 import streamlit as st
 import requests
 from datetime import date
+import csv
+import io
 
 URL = "https://pjfxffjktlfuygexnpoj.supabase.co"
 KEY = "sb_publishable_rtt27KyRg4XbaoXGzj4EZA_S611-t2V"  # same key that gave 200
@@ -144,6 +146,14 @@ if menu=="Dashboard" and st.session_state.user:
         for s in my_stock:
             bc = s.get('barcode') or "No barcode"
             st.write(f"{s.get('item')} — Qty: {s.get('qty')} | Sell: R{s.get('price')} | Barcode: {bc}")
+        # --- ONLY NEW: Download Stock ---
+        if my_stock:
+            buf = io.StringIO()
+            w = csv.writer(buf)
+            w.writerow(["Tavern", "Item", "Barcode", "Qty", "Cost Price R", "Sell Price R", "Stock Value R"])
+            for s in my_stock:
+                w.writerow([u.get("name"), s.get("item"), s.get("barcode") or "", s.get("qty"), s.get("cost"), s.get("price"), float(s.get("price") or 0)*int(s.get("qty") or 0)])
+            st.download_button("📥 Download Stock (CSV)", data=buf.getvalue(), file_name=f"{u.get('name')}_stock_{date.today()}.csv", mime="text/csv")
     with tab2:
         if my_stock:
             sel = st.selectbox("Item", [x.get("item") for x in my_stock])
@@ -204,6 +214,5 @@ if menu=="Dashboard" and st.session_state.user:
             st.success(f"Saved! Customers can pay via {pay_method} to {acc_holder} - {bank_name} {acc_no}")
             st.write(f"📍 Address on receipts: {tavern_address}")
             st.write(f"💳 Payment: {pay_method} | {bank_name} | Acc: {acc_no} | Holder: {acc_holder} | Branch: {branch}")
-                
-        
-       
+
+
