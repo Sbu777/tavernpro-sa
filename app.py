@@ -138,7 +138,8 @@ if menu=="Staff Dashboard" and st.session_state.staff_user:
  today_my=[s for s in my_sales if str(s.get("sale_date"))==str(date.today())];my_today_total=sum(float(s.get("total") or 0) for s in today_my);my_total=sum(float(s.get("total") or 0) for s in my_sales)
  st.subheader(f"📊 MY RECORD - {su.get('name')}")
  k1,k2,k3=st.columns(3);k1.metric("💰 My Sales Today",f"R{my_today_total:.2f}");k2.metric("🧾 My Sales Today (count)",len(today_my));k3.metric("🏆 My Total Ever",f"R{my_total:.2f}")
- st.info(f"⭐ Your Rating Today: {rating_stars(my_today_total, max([sum(float(x.get('total') or 0) for x in my if str(x.get('sale_date'))==str(date.today()) and str(x.get('staff_name') or '')==str(su.get('name'))), my_today_total, 1])} - Sell more to get 5 stars!")
+ max_today = my_today_total if my_today_total > 0 else 1
+st.info(f"⭐ Your Rating Today: {rating_stars(my_today_total, max_today)}")
  st.subheader("🧾 My Sales List"); 
  for s in today_my:st.write(f"✅ {s.get('item')} x{s.get('qty')} = R{s.get('total')} - {s.get('sale_date')} - by {s.get('staff_name') or su.get('name')}")
  if st.session_state.last_slip:
