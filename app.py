@@ -66,31 +66,47 @@ if menu=="Admin Login":
   st.subheader("🏪 All Taverns")
   for tv in allt:
    b=tv.get("is_active")==False;col1,col2=st.columns([3,1]);col1.write(f"🏪 {tv.get('name')} | {tv.get('phone')} | {tv.get('owner')} | {'⛔ BLOCKED' if b else '✅ Active'}")
-   if col2.button("✅ Unblock" if b else "🚫 Block",key=f"blk_{tv.get('id')}"):
-    patch("taverns",f"id=eq.{tv.get('id')}",{"is_active":not b});st.rerun()
+   if col2.button("✅ Unblock" if b else "🚫 Block",key=f"blk_{tv.get('id')}"):patch("taverns",f"id=eq.{tv.get('id')}",{"is_active":not b});st.rerun()
   st.subheader("🎟️ Create Invite Token");nc=st.text_input("New Token Code",value="00002");nt=st.text_input("Tavern Name for Token");nph=st.text_input("Phone for Token")
   if st.button("Create Token"):
    if post("invite_tokens",{"code":nc,"tavern_name":nt,"phone":nph,"amount":199,"is_used":False,"used_by":nt}):st.success(f"Token {nc} created!");st.rerun()
    else:st.error("Failed")
   for t in alltok:st.write(f"**{t.get('code')}** | {t.get('tavern_name') or t.get('used_by')} | Used: {t.get('is_used')}")
+# --- STAFF DASHBOARD WITH CASH / CHANGE CALCULATOR ---
 if menu=="Staff Dashboard" and st.session_state.staff_user:
- su=st.session_state.staff_user;tv=su.get("tavern") or {};st.header(f"👋 Hi {su.get('name')} - {tv.get('name')}");st.write(f"Role: {su.get('role')} | SALES ONLY");ms=get("stock",f"select=*&tavern_id=eq.{tv.get('id')}");my=get("sales",f"select=*&tavern_id=eq.{tv.get('id')}");st.metric("💰 Today's Sales",f"R{sum(float(s.get('total') or 0) for s in my if str(s.get('sale_date'))==str(date.today())):.2f}")
- t1,t2=st.tabs(["💰 Sell","📷 Scanner Sell"])
+ su=st.session_state.staff_user;tv=su.get("tavern") or {};st.header(f"👋 Hi {su.get('name')} - {tv.get('name')}");st.write(f"Role: {su.get('role')} | SALES ONLY");ms=get("stock",f"select=*&tavern_id=eq.{tv.get('id')}");my=get("sales",f"select=*&tavern_id=eq.{tv.get('id')}");today_sales=[s for s in my if str(s.get("sale_date"))==str(date.today())];today_total=sum(float(s.get("total") or 0) for s in today_sales)
+ # Small Cash Dashboard
+ st.subheader("🧾 Cash Till Today")
+ k1,k2,k3=st.columns(3);k1.metric("💰 Money IN (Sales)",f"R{today_total:.2f}");k2.metric("🧾 No. of Sales",len(today_sales));k3.metric("💵 Cash in Till",f"R{today_total:.2f}")
+ t1,t2=st.tabs(["💰 Sell + Change","📷 Scanner Sell + Change"])
  with t1:
   if ms:
-   sel=st.selectbox("Item",[x.get("item") for x in ms],key="ss");sq=st.number_input("Qty Sold",min_value=1,value=1,key="sq")
-   if st.button("Record Sale"):
-    it=[x for x in ms if x.get("item")==sel][0];tot=float(it.get("price") or 0)*sq;post("sales",{"tavern_id":tv.get("id"),"tavern_name":tv.get("name"),"item":sel,"qty":sq,"total":tot,"sale_date":str(date.today())});patch("stock",f"id=eq.{it.get('id')}",{"qty":int(it.get("qty") or 0)-sq});st.success(f"Sale R{tot} recorded!");st.rerun()
-  for sa in [s for s in my if str(s.get("sale_date"))==str(date.today())]:st.write(f"{sa.get('item')} x{sa.get('qty')} = R{sa.get('total')}")
+   sel=st.selectbox("Item",[x.get("item") for x in ms],key="ss");sq=st.number_input("Qty Sold",min_value=1,value=1,key="sq");it=[x for x in ms if x.get("item")==sel][0];tot=float(it.get("price") or 0)*sq
+   st.info(f"💰 To Pay: R{tot:.2f}  |  Price each: R{float(it.get('price') or 0):.2f}")
+   cash=st.number_input("💵 Cash Given by Customer (R)",min_value=0.0,value=float(tot),step=10.0,key="cash1")
+   change=cash-tot
+   c1,c2,c3=st.columns(3);c1.metric("💰 To Pay",f"R{tot:.2f}");c2.metric("💵 Cash Given",f"R{cash:.2f}");c3.metric("💸 CHANGE to Give Back",f"R{change:.2f}")
+   if change<0:st.error(f"❌ Short R{abs(change):.2f} - ask for more money!")
+   elif change==0:st.success("✅ Exact amount - No change!")
+   else:st.success(f"✅ Give customer R{change:.2f} change")
+   if st.button("✅ Record Sale + Change"):
+    if cash<tot:st.error("Cash given is less than total!")
+    else:post("sales",{"tavern_id":tv.get("id"),"tavern_name":tv.get("name"),"item":sel,"qty":sq,"total":tot,"sale_date":str(date.today())});patch("stock",f"id=eq.{it.get('id')}",{"qty":int(it.get("qty") or 0)-sq});st.success(f"✅ Sale R{tot:.2f} | Cash R{cash:.2f} | Change R{change:.2f}");st.rerun()
+  else:st.info("No stock yet - ask owner to add stock")
+  st.subheader("Today's Sales")
+  for sa in today_sales:st.write(f"{sa.get('item')} x{sa.get('qty')} = R{sa.get('total')}")
  with t2:
+  st.write("📷 Point camera at bottle barcode, OR type it below");pic=st.camera_input("📷 Scan Barcode",key="staff_cam")
+  if pic:st.success("✅ Photo captured! Now type barcode numbers below.")
   bc=st.text_input("Type Barcode",key="sb")
   if bc:
    fnd=[x for x in ms if str(x.get("barcode") or "")==str(bc).strip()]
    if fnd:
-    f=fnd[0];st.success(f"✅ {f.get('item')} — R{f.get('price')} — Left: {f.get('qty')}");q2=st.number_input("Qty",min_value=1,value=1,key="sq2")
-    if st.button("Sell Scanned Item"):
-     tot=float(f.get("price") or 0)*q2;post("sales",{"tavern_id":tv.get("id"),"tavern_name":tv.get("name"),"item":f.get("item"),"qty":q2,"total":tot,"sale_date":str(date.today())});patch("stock",f"id=eq.{f.get('id')}",{"qty":int(f.get("qty") or 0)-q2});st.success(f"Sale R{tot} recorded!");st.rerun()
-   else:st.warning("Barcode not found")
+    f=fnd[0];st.success(f"✅ {f.get('item')} — R{f.get('price')} — Left: {f.get('qty')}");q2=st.number_input("Qty",min_value=1,value=1,key="sq2");tot2=float(f.get("price") or 0)*q2;cash2=st.number_input("💵 Cash Given (R)",min_value=0.0,value=float(tot2),step=10.0,key="cash2");ch2=cash2-tot2;c1,c2,c3=st.columns(3);c1.metric("💰 To Pay",f"R{tot2:.2f}");c2.metric("💵 Cash Given",f"R{cash2:.2f}");c3.metric("💸 CHANGE",f"R{ch2:.2f}")
+    if st.button("✅ Sell Scanned + Change"):
+     if cash2<tot2:st.error("Cash given is less than total!")
+     else:post("sales",{"tavern_id":tv.get("id"),"tavern_name":tv.get("name"),"item":f.get("item"),"qty":q2,"total":tot2,"sale_date":str(date.today())});patch("stock",f"id=eq.{f.get('id')}",{"qty":int(f.get("qty") or 0)-q2});st.success(f"✅ Sale R{tot2:.2f} | Change R{ch2:.2f}");st.rerun()
+   else:st.warning("Barcode not found - ask owner to add it")
 if menu=="Dashboard" and st.session_state.user:
  u=st.session_state.user;st.header(f"Welcome {u.get('name')} 🍻");my_sales=get("sales",f"select=*&tavern_id=eq.{u.get('id')}");my_stock=get("stock",f"select=*&tavern_id=eq.{u.get('id')}");my_staff=get("staff",f"select=*&tavern_id=eq.{u.get('id')}");mt=sum(float(s.get("total") or 0) for s in my_sales);mtd=sum(float(s.get("total") or 0) for s in my_sales if str(s.get("sale_date"))==str(date.today()));sv=sum(float(s.get("price") or 0)*int(s.get("qty") or 0) for s in my_stock);a,b,c=st.columns(3);a.metric("Today's Sales",f"R{mtd:.2f}");b.metric("Total Sales",f"R{mt:.2f}");c.metric("Stock Value",f"R{sv:.2f}")
  st.subheader("📊 Graphs - Sales & Stock")
@@ -119,8 +135,7 @@ if menu=="Dashboard" and st.session_state.user:
   st.subheader("👥 Staff Dashboard");st.metric("👥 Total Staff",len(my_staff))
   for sf in my_staff:
    c1,c2=st.columns([3,1]);c1.write(f"👤 {sf.get('name')} — {sf.get('role')} — {sf.get('phone')} — PIN: {sf.get('pin') or 'No PIN'}")
-   if c2.button("🔥 Fire",key=f"fire_{sf.get('id')}"):
-    dele("staff",f"id=eq.{sf.get('id')}");st.success(f"{sf.get('name')} fired!");st.rerun()
+   if c2.button("🔥 Fire",key=f"fire_{sf.get('id')}"):dele("staff",f"id=eq.{sf.get('id')}");st.success(f"{sf.get('name')} fired!");st.rerun()
   sb=io.StringIO();sw=csv.writer(sb);sw.writerow(["Tavern","Name","Role","Phone","PIN"])
   for sf in my_staff:sw.writerow([u.get("name"),sf.get("name"),sf.get("role"),sf.get("phone"),sf.get("pin")])
   st.download_button("📥 Download Staff (CSV)",data=sb.getvalue(),file_name=f"{u.get('name')}_staff_{date.today()}.csv",mime="text/csv")
@@ -149,3 +164,4 @@ if menu=="Dashboard" and st.session_state.user:
   if st.button("Save Payment Details"):
    if patch("taverns",f"id=eq.{u.get('id')}",{"tavern_address":addr,"pay_method":pm,"bank_name":bn,"acc_no":an,"acc_holder":ah,"branch_code":br}):st.session_state.user.update({"tavern_address":addr,"pay_method":pm,"bank_name":bn,"acc_no":an,"acc_holder":ah,"branch_code":br});st.success("✅ Saved!");st.rerun()
    else:st.error("Save FAILED - run ALTER TABLE SQL")
+ 
