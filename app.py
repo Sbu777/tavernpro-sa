@@ -3,6 +3,7 @@ import requests
 from datetime import date
 import csv
 import io
+import pandas as pd
 
 URL = "https://pjfxffjktlfuygexnpoj.supabase.co"
 KEY = "sb_publishable_rtt27KyRg4XbaoXGzj4EZA_S611-t2V"
@@ -28,11 +29,19 @@ def patch(t, q, d):
 st.set_page_config(page_title="TavernPro", page_icon="🍺")
 st.title("🍺 TavernPro SA")
 if "user" not in st.session_state: st.session_state.user=None
+if "staff_user" not in st.session_state: st.session_state.staff_user=None
 if "is_admin" not in st.session_state: st.session_state.is_admin=False
 
-menu = st.sidebar.selectbox("Menu", ["Register Tavern", "Tavern Login", "Admin Login"] if not st.session_state.user else ["Dashboard", "Logout"])
+# Menu - EDIT: Added Staff Login
+if st.session_state.staff_user:
+    menu = st.sidebar.selectbox("Menu", ["Staff Dashboard", "Logout"])
+elif not st.session_state.user:
+    menu = st.sidebar.selectbox("Menu", ["Register Tavern", "Tavern Login", "Staff Login", "Admin Login"])
+else:
+    menu = st.sidebar.selectbox("Menu", ["Dashboard", "Logout"])
+
 if menu=="Logout":
-    st.session_state.user=None; st.session_state.is_admin=False; st.rerun()
+    st.session_state.user=None; st.session_state.staff_user=None; st.session_state.is_admin=False; st.rerun()
 
 if menu=="Register Tavern":
     st.header("📝 Register Your Tavern")
@@ -54,7 +63,7 @@ if menu=="Register Tavern":
                 else: st.error("Register failed - try again")
 
 if menu=="Tavern Login":
-    st.header("🔑 Tavern Login")
+    st.header("🔑 Tavern Login (Owner)")
     phone = st.text_input("Phone")
     pin = st.text_input("PIN", type="password")
     if st.button("Login"):
@@ -62,6 +71,25 @@ if menu=="Tavern Login":
         if not rows: st.error("Wrong phone / PIN")
         elif rows[0].get("is_active") == False: st.error("⛔ This tavern is BLOCKED. Contact Admin to unblock.")
         else: st.session_state.user=rows[0]; st.rerun()
+
+# --- EDIT: STAFF LOGIN ---
+if menu=="Staff Login":
+    st.header("👥 Staff Login - Sales Only")
+    st.write("Staff can only do Sales + Scanner. They cannot see Stock, Staff, Payment or Admin.")
+    tavern_phone = st.text_input("Tavern Phone (your boss's phone)")
+    staff_phone = st.text_input("Your Staff Phone")
+    staff_pin = st.text_input("Your Staff PIN", type="password", max_chars=4)
+    if st.button("Staff Login"):
+        taverns = get("taverns", f"select=*&phone=eq.{tavern_phone}")
+        if not taverns: st.error("Tavern phone not found")
+        elif taverns[0].get("is_active")==False: st.error("⛔ Tavern is BLOCKED")
+        else:
+            tid = taverns[0].get("id")
+            staff_rows = get("staff", f"select=*&tavern_id=eq.{tid}&phone=eq.{staff_phone}&pin=eq.{staff_pin}")
+            if not staff_rows: st.error("Wrong staff phone / PIN. Ask owner to check your PIN in Staff tab.")
+            else:
+                st.session_state.staff_user = {**staff_rows[0], "tavern": taverns[0]}
+                st.rerun()
 
 if menu=="Admin Login":
     st.header("👑 Admin")
@@ -119,6 +147,46 @@ if menu=="Admin Login":
         for t in all_tokens:
             st.write(f"**{t.get('code')}** | {t.get('tavern_name') or t.get('used_by')} | Used: {t.get('is_used')}")
 
+# --- EDIT: STAFF DASHBOARD - SALES ONLY ---
+if menu=="Staff Dashboard" and st.session_state.staff_user:
+    su = st.session_state.staff_user
+    tv = su.get("tavern") or {}
+    st.header(f"👋 Hi {su.get('name')} - {tv.get('name')}")
+    st.write(f"Role: {su.get('role')} | You can do SALES ONLY")
+    my_stock = get("stock", f"select=*&tavern_id=eq.{tv.get('id')}")
+    my_sales = get("sales", f"select=*&tavern_id=eq.{tv.get('id')}")
+    today_total = sum(float(s.get("total") or 0) for s in my_sales if str(s.get("sale_date"))==str(date.today()))
+    st.metric("💰 Your Today's Sales (Tavern)", f"R{today_total:.2f}")
+    stab1, stab2 = st.tabs(["💰 Sell", "📷 Scanner Sell"])
+    with stab1:
+        if my_stock:
+            sel = st.selectbox("Item", [x.get("item") for x in my_stock], key="staff_sel")
+            sq = st.number_input("Qty Sold", min_value=1, value=1, key="staff_qty")
+            if st.button("Record Sale"):
+                it = [x for x in my_stock if x.get("item")==sel][0]
+                total = float(it.get("price") or 0)*sq
+                post("sales", {"tavern_id": tv.get("id"), "tavern_name": tv.get("name"), "item": sel, "qty": sq, "total": total, "sale_date": str(date.today())})
+                patch("stock", f"id=eq.{it.get('id')}", {"qty": int(it.get("qty") or 0)-sq})
+                st.success(f"Sale R{total} recorded!"); st.rerun()
+        else: st.info("No stock yet - ask owner to add stock")
+        st.subheader("Today's Sales")
+        for sa in [s for s in my_sales if str(s.get("sale_date"))==str(date.today())]:
+            st.write(f"{sa.get('item')} x{sa.get('qty')} = R{sa.get('total')}")
+    with stab2:
+        barcode = st.text_input("Type Barcode", key="staff_barcode")
+        if barcode:
+            found = [x for x in my_stock if str(x.get("barcode") or "") == str(barcode).strip()]
+            if found:
+                f = found[0]
+                st.success(f"✅ {f.get('item')} — R{f.get('price')} — Left: {f.get('qty')}")
+                sq2 = st.number_input("Qty", min_value=1, value=1, key="staff_scan_qty")
+                if st.button("Sell Scanned Item"):
+                    total2 = float(f.get("price") or 0)*sq2
+                    post("sales", {"tavern_id": tv.get("id"), "tavern_name": tv.get("name"), "item": f.get("item"), "qty": sq2, "total": total2, "sale_date": str(date.today())})
+                    patch("stock", f"id=eq.{f.get('id')}", {"qty": int(f.get("qty") or 0)-sq2})
+                    st.success(f"Sale R{total2} recorded!"); st.rerun()
+            else: st.warning("Barcode not found - ask owner to add it")
+
 if menu=="Dashboard" and st.session_state.user:
     u = st.session_state.user
     st.header(f"Welcome {u.get('name')} 🍻")
@@ -134,6 +202,28 @@ if menu=="Dashboard" and st.session_state.user:
     b.metric("Total Sales", f"R{my_total:.2f}")
     c.metric("Stock Value", f"R{stock_val:.2f}")
 
+    # --- EDIT: GRAPHS ---
+    st.subheader("📊 Graphs - Sales & Stock")
+    if my_sales:
+        df_sales = pd.DataFrame(my_sales)
+        # Sales per Item
+        if "item" in df_sales.columns and "total" in df_sales.columns:
+            by_item = df_sales.groupby("item")["total"].sum()
+            st.write("**💰 Sales per Item**")
+            st.bar_chart(by_item)
+        # Sales per Day
+        if "sale_date" in df_sales.columns:
+            by_day = df_sales.groupby("sale_date")["total"].sum()
+            st.write("**📈 Sales per Day**")
+            st.line_chart(by_day)
+    else: st.info("No sales yet - graphs will show after first sale.")
+    if my_stock:
+        df_stock = pd.DataFrame(my_stock)
+        if "item" in df_stock.columns and "qty" in df_stock.columns:
+            st.write("**📦 Stock Left per Item**")
+            st.bar_chart(df_stock.set_index("item")["qty"])
+    else: st.info("No stock yet.")
+
     tab1, tab2, tab3, tab4, tab5 = st.tabs(["📦 Stock", "💰 Sales", "👥 Staff", "📷 Scanner", "💳 Payment & Address"])
     with tab1:
         item = st.text_input("Item (e.g. Castle 750ml)")
@@ -146,10 +236,9 @@ if menu=="Dashboard" and st.session_state.user:
             if ok:
                 st.success("Added!"); st.rerun()
             else:
-                st.error("❌ Add Stock FAILED - barcode column missing in Supabase. Run: ALTER TABLE stock ADD COLUMN IF NOT EXISTS barcode text;")
+                st.error("❌ Add Stock FAILED")
         st.subheader("📦 My Stock List")
-        if not my_stock:
-            st.info("No stock yet for this tavern. Add your first item above.")
+        if not my_stock: st.info("No stock yet for this tavern.")
         else:
             for s in my_stock:
                 bc = s.get('barcode') or "No barcode"
@@ -172,32 +261,29 @@ if menu=="Dashboard" and st.session_state.user:
                 st.success(f"Sale R{total} recorded!"); st.rerun()
         for sa in my_sales:
             st.write(f"{sa.get('sale_date')} — {sa.get('item')} x{sa.get('qty')} = R{sa.get('total')}")
-    # --- EDIT 1: STAFF DASHBOARD ---
     with tab3:
         st.subheader("👥 Staff Dashboard")
         st.metric("👥 Total Staff", len(my_staff))
-        if not my_staff:
-            st.info("No staff yet. Add your first staff below.")
+        if not my_staff: st.info("No staff yet.")
         else:
             for sf in my_staff:
-                st.write(f"👤 {sf.get('name')} — {sf.get('role')} — {sf.get('phone')}")
-            # Download Staff
+                st.write(f"👤 {sf.get('name')} — {sf.get('role')} — {sf.get('phone')} — PIN: {sf.get('pin') or 'No PIN'}")
             sbuf = io.StringIO()
             sw = csv.writer(sbuf)
-            sw.writerow(["Tavern", "Name", "Role", "Phone"])
+            sw.writerow(["Tavern", "Name", "Role", "Phone", "PIN"])
             for sf in my_staff:
-                sw.writerow([u.get("name"), sf.get("name"), sf.get("role"), sf.get("phone")])
+                sw.writerow([u.get("name"), sf.get("name"), sf.get("role"), sf.get("phone"), sf.get("pin")])
             st.download_button("📥 Download Staff (CSV)", data=sbuf.getvalue(), file_name=f"{u.get('name')}_staff_{date.today()}.csv", mime="text/csv")
         st.divider()
         st.subheader("➕ Add Staff")
         sname = st.text_input("Staff Name")
         srole = st.text_input("Role")
         sphone = st.text_input("Staff Phone")
+        spin = st.text_input("Staff PIN (4 digits - staff will use this to login)", type="password", max_chars=4)
         if st.button("Add Staff"):
-            if post("staff", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "name": sname, "role": srole, "phone": sphone}):
+            if post("staff", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "name": sname, "role": srole, "phone": sphone, "pin": spin}):
                 st.success("Staff added!"); st.rerun()
-            else:
-                st.error("❌ Add Staff FAILED - check staff table columns in Supabase.")
+            else: st.error("❌ Add Staff FAILED")
     with tab4:
         st.subheader("📷 Scanner")
         st.write("Scan a product barcode / QR with your phone camera, or type it below.")
@@ -224,11 +310,9 @@ if menu=="Dashboard" and st.session_state.user:
                         post("stock", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "item": scan_item, "qty": 1, "cost": 0, "price": scan_price, "barcode": barcode})
                         st.success(f"Scanned {scan_item} saved with barcode {barcode}!"); st.rerun()
                     else: st.error("Type product name")
-    # --- EDIT 2: PAYMENT REAL SAVE ---
     with tab5:
         st.subheader("💳 Payment & Addressing")
         st.write(f"Tavern: **{u.get('name')}** | Phone: {u.get('phone')}")
-        # Show what is already saved
         if u.get("tavern_address") or u.get("bank_name"):
             st.success(f"✅ Saved: {u.get('tavern_address') or ''} | {u.get('pay_method') or ''} | {u.get('bank_name') or ''} | Holder: {u.get('acc_holder') or ''}")
         else:
@@ -244,12 +328,12 @@ if menu=="Dashboard" and st.session_state.user:
         if st.button("Save Payment Details"):
             ok = patch("taverns", f"id=eq.{u.get('id')}", {"tavern_address": tavern_address, "pay_method": pay_method, "bank_name": bank_name, "acc_no": acc_no, "acc_holder": acc_holder, "branch_code": branch})
             if ok:
-                # Update session so it shows immediately
                 st.session_state.user.update({"tavern_address": tavern_address, "pay_method": pay_method, "bank_name": bank_name, "acc_no": acc_no, "acc_holder": acc_holder, "branch_code": branch})
-                st.success(f"✅ Saved to Supabase! Customers can pay via {pay_method} to {acc_holder} - {bank_name}")
-                st.rerun()
-            else:
-                st.error("❌ Save FAILED - run the ALTER TABLE taverns SQL first (see top).")
-   
-               
+                st.success(f"✅ Saved to Supabase!"); st.rerun()
+            else: st.error("❌ Save FAILED - run the ALTER TABLE taverns SQL first.")
        
+               
+   
+              
+       
+               
