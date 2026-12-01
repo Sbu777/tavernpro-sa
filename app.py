@@ -5,7 +5,7 @@ import csv
 import io
 
 URL = "https://pjfxffjktlfuygexnpoj.supabase.co"
-KEY = "sb_publishable_rtt27KyRg4XbaoXGzj4EZA_S611-t2V"  # same key that gave 200
+KEY = "sb_publishable_rtt27KyRg4XbaoXGzj4EZA_S611-t2V"
 HEADERS = {"apikey": KEY, "Authorization": f"Bearer {KEY}", "Content-Type": "application/json", "Prefer": "return=representation"}
 
 def get(t, q="select=*"):
@@ -141,13 +141,18 @@ if menu=="Dashboard" and st.session_state.user:
         cost = st.number_input("Cost Price R", min_value=0.0, value=0.0)
         price = st.number_input("Sell Price R", min_value=0.0, value=0.0)
         if st.button("Add Stock"):
-            post("stock", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "item": item, "qty": qty, "cost": cost, "price": price, "barcode": barcode_stock})
-            st.success("Added!"); st.rerun()
-        for s in my_stock:
-            bc = s.get('barcode') or "No barcode"
-            st.write(f"{s.get('item')} — Qty: {s.get('qty')} | Sell: R{s.get('price')} | Barcode: {bc}")
-        # --- ONLY NEW: Download Stock ---
-        if my_stock:
+            ok = post("stock", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "item": item, "qty": qty, "cost": cost, "price": price, "barcode": barcode_stock})
+            if ok:
+                st.success("Added!"); st.rerun()
+            else:
+                st.error("❌ Add Stock FAILED - barcode column missing in Supabase. Run: ALTER TABLE stock ADD COLUMN IF NOT EXISTS barcode text;")
+        st.subheader("📦 My Stock List")
+        if not my_stock:
+            st.info("No stock yet for this tavern. Add your first item above.")
+        else:
+            for s in my_stock:
+                bc = s.get('barcode') or "No barcode"
+                st.write(f"{s.get('item')} — Qty: {s.get('qty')} | Sell: R{s.get('price')} | Barcode: {bc}")
             buf = io.StringIO()
             w = csv.writer(buf)
             w.writerow(["Tavern", "Item", "Barcode", "Qty", "Cost Price R", "Sell Price R", "Stock Value R"])
@@ -214,5 +219,5 @@ if menu=="Dashboard" and st.session_state.user:
             st.success(f"Saved! Customers can pay via {pay_method} to {acc_holder} - {bank_name} {acc_no}")
             st.write(f"📍 Address on receipts: {tavern_address}")
             st.write(f"💳 Payment: {pay_method} | {bank_name} | Acc: {acc_no} | Holder: {acc_holder} | Branch: {branch}")
-
-
+        
+        
