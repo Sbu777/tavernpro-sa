@@ -134,14 +134,16 @@ if menu=="Dashboard" and st.session_state.user:
     tab1, tab2, tab3, tab4, tab5 = st.tabs(["📦 Stock", "💰 Sales", "👥 Staff", "📷 Scanner", "💳 Payment & Address"])
     with tab1:
         item = st.text_input("Item (e.g. Castle 750ml)")
+        barcode_stock = st.text_input("Barcode (scan or type, e.g. 6001234567890)")
         qty = st.number_input("Qty", min_value=1, value=12)
         cost = st.number_input("Cost Price R", min_value=0.0, value=0.0)
         price = st.number_input("Sell Price R", min_value=0.0, value=0.0)
         if st.button("Add Stock"):
-            post("stock", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "item": item, "qty": qty, "cost": cost, "price": price})
+            post("stock", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "item": item, "qty": qty, "cost": cost, "price": price, "barcode": barcode_stock})
             st.success("Added!"); st.rerun()
         for s in my_stock:
-            st.write(f"{s.get('item')} — Qty: {s.get('qty')} | Sell: R{s.get('price')}")
+            bc = s.get('barcode') or "No barcode"
+            st.write(f"{s.get('item')} — Qty: {s.get('qty')} | Sell: R{s.get('price')} | Barcode: {bc}")
     with tab2:
         if my_stock:
             sel = st.selectbox("Item", [x.get("item") for x in my_stock])
@@ -169,12 +171,26 @@ if menu=="Dashboard" and st.session_state.user:
         pic = st.camera_input("Scan Barcode / QR")
         if pic: st.success("Photo captured — barcode saved for this sale.")
         barcode = st.text_input("Or type Barcode / QR Code manually")
-        scan_item = st.text_input("Product Name for this Barcode")
-        if st.button("Save Scanned Item"):
-            if barcode and scan_item:
-                post("stock", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "item": f"{scan_item} [{barcode}]", "qty": 1, "cost": 0, "price": 0})
-                st.success(f"Scanned {scan_item} saved!"); st.rerun()
-            else: st.error("Type barcode + product name")
+        if barcode:
+            found = [x for x in my_stock if str(x.get("barcode") or "") == str(barcode).strip()]
+            if found:
+                f = found[0]
+                st.success(f"✅ Found: {f.get('item')} — Sell: R{f.get('price')} — In Stock: {f.get('qty')} — Barcode: {f.get('barcode')}")
+                sq2 = st.number_input("Qty to Sell", min_value=1, value=1, key="scan_qty")
+                if st.button("Sell Scanned Item"):
+                    total2 = float(f.get("price") or 0)*sq2
+                    post("sales", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "item": f.get("item"), "qty": sq2, "total": total2, "sale_date": str(date.today())})
+                    patch("stock", f"id=eq.{f.get('id')}", {"qty": int(f.get("qty") or 0)-sq2})
+                    st.success(f"Sale R{total2} recorded!"); st.rerun()
+            else:
+                st.warning(f"⚠️ Barcode {barcode} NOT in your Stock yet.")
+                scan_item = st.text_input("Product Name for this Barcode")
+                scan_price = st.number_input("Sell Price R for new item", min_value=0.0, value=0.0)
+                if st.button("Save Scanned Item"):
+                    if scan_item:
+                        post("stock", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "item": scan_item, "qty": 1, "cost": 0, "price": scan_price, "barcode": barcode})
+                        st.success(f"Scanned {scan_item} saved with barcode {barcode}!"); st.rerun()
+                    else: st.error("Type product name")
     with tab5:
         st.subheader("💳 Payment & Addressing")
         st.write(f"Tavern: **{u.get('name')}** | Phone: {u.get('phone')}")
@@ -188,3 +204,6 @@ if menu=="Dashboard" and st.session_state.user:
             st.success(f"Saved! Customers can pay via {pay_method} to {acc_holder} - {bank_name} {acc_no}")
             st.write(f"📍 Address on receipts: {tavern_address}")
             st.write(f"💳 Payment: {pay_method} | {bank_name} | Acc: {acc_no} | Holder: {acc_holder} | Branch: {branch}")
+                
+        
+       
