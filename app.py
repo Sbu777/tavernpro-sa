@@ -30,8 +30,24 @@ def dele(t,q):
 def make_slip(tavern,staff,items,total,cash,change):
  lines=[];lines.append("="*32);lines.append(f"{tavern}");lines.append("TAVERNPRO SA - TILL SLIP");lines.append("="*32);lines.append(f"Date: {datetime.now().strftime('%d/%m/%Y %H:%M')}");lines.append(f"Served by: {staff}");lines.append("-"*32)
  for b in items:lines.append(f"{b['item']} x{b['qty']} @ R{b['price']:.2f} = R{b['total']:.2f}")
- lines.append("-"*32);lines.append(f"TOTAL: R{total:.2f}");lines.append(f"CASH: R{cash:.2f}");lines.append(f"CHANGE: R{change:.2f}");lines.append("="*32);lines.append("Thank you! Come again!");lines.append(COPYRIGHT);return "\n".join(lines)
-st.set_page_config(page_title="TavernPro",page_icon="🍺");st.title("🍺 TavernPro SA");st.caption(COPYRIGHT)
+ lines.append("-"*32);lines.append(f"TOTAL: R{total:.2f}");lines.append(f"CASH: R{cash:.2f}");lines.append(f"CHANGE: R{change:.2f}");lines.append("="*32);lines.append("Thank you! Come again! - TavernPro SA");return "\n".join(lines)
+def live_scanner(key):
+ st.markdown(f"""
+ <div style="background:#111;padding:10px;border-radius:10px;text-align:center;color:white">
+ <h3>📷 LIVE SCAN - Point at Bottle Barcode</h3>
+ <p>Allow Camera > Point at barcode > It will show code below AUTOMATICALLY</p>
+ <div id="reader-{key}" style="width:100%;max-width:400px;margin:auto;background:white"></div>
+ <h2 id="result-{key}" style="color:#00FF00">Waiting for barcode...</h2>
+ <p style="font-size:12px">After scan, COPY the number above and paste in Barcode box below. On Bluetooth scanner, it types automatically.</p>
+ </div>
+ <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+ <script>
+ function onScan{key}(decodedText){{ document.getElementById('result-{key}').innerText = '✅ SCANNED: ' + decodedText; navigator.clipboard.writeText(decodedText); }}
+ let scanner{key} = new Html5QrcodeScanner("reader-{key}", {{fps:10, qrbox:250}});
+ scanner{key}.render(onScan{key});
+ </script>
+ """,unsafe_allow_html=True)
+st.set_page_config(page_title="TavernPro",page_icon="🍺");st.title("🍺 TavernPro SA - MADE FOR TAVERNS");st.caption("🔥 Not for coffee shops. Not for clothing. BUILT FOR TAVERNS. "+COPYRIGHT)
 if "user" not in st.session_state:st.session_state.user=None
 if "staff_user" not in st.session_state:st.session_state.staff_user=None
 if "is_admin" not in st.session_state:st.session_state.is_admin=False
@@ -84,12 +100,12 @@ if menu=="Staff Login":
     if str(matched.get("pin"))==str(spin).strip():patch("staff",f"id=eq.{matched.get('id')}",{"pin":hash_pin(spin)})
     st.session_state.staff_user={**matched,"tavern":mt};st.rerun()
 if menu=="Admin Login":
- st.header("👑 Admin");pw=st.text_input("Admin Password",type="password")
+ st.header("👑 Admin - Boss of ALL Taverns");pw=st.text_input("Admin Password",type="password")
  if st.button("Admin Login"):
   if pw==ADMIN_PW:st.session_state.is_admin=True;st.rerun()
   else:st.error("Wrong password")
  if st.session_state.is_admin:
-  st.subheader("💰 MONEY BOARD");alls=get("sales","select=*");allt=get("taverns","select=*");alltok=get("invite_tokens","select=*");tr=sum(float(s.get("total") or 0) for s in alls);td=sum(float(s.get("total") or 0) for s in alls if str(s.get("sale_date"))==str(date.today()));an=set(s.get("tavern_name") for s in alls if s.get("tavern_name"));c1,c2,c3,c4=st.columns(4);c1.metric("💰 Total Revenue",f"R{tr:.2f}");c2.metric("📅 Today's Sales",f"R{td:.2f}");c3.metric("🏪 Total Taverns",len(allt));c4.metric("🟢 Active Taverns",len(an))
+  st.subheader("💰 MONEY BOARD - ALL TAVERNS");alls=get("sales","select=*");allt=get("taverns","select=*");alltok=get("invite_tokens","select=*");tr=sum(float(s.get("total") or 0) for s in alls);td=sum(float(s.get("total") or 0) for s in alls if str(s.get("sale_date"))==str(date.today()));an=set(s.get("tavern_name") for s in alls if s.get("tavern_name"));c1,c2,c3,c4=st.columns(4);c1.metric("💰 Total Revenue",f"R{tr:.2f}");c2.metric("📅 Today's Sales",f"R{td:.2f}");c3.metric("🏪 Total Taverns",len(allt));c4.metric("🟢 Active Taverns",len(an))
   for name in an:
    ts=[s for s in alls if s.get("tavern_name")==name];st.write(f"🟢 **{name}** | Total: R{sum(float(s.get('total') or 0) for s in ts):.2f} | Sales: {len(ts)}")
   st.subheader("🏪 All Taverns - CLEAN MODE")
@@ -105,11 +121,11 @@ if menu=="Admin Login":
   for t in alltok:st.write(f"**{t.get('code')}** | {t.get('tavern_name') or t.get('used_by')} | Used: {t.get('is_used')}")
   st.caption(COPYRIGHT)
 if menu=="Staff Dashboard" and st.session_state.staff_user:
- su=st.session_state.staff_user;tv=su.get("tavern") or {};st.header(f"👋 Hi {su.get('name')} - {tv.get('name')}");st.write(f"Role: {su.get('role')} | SALES ONLY");ms=get("stock",f"select=*&tavern_id=eq.{tv.get('id')}");my=get("sales",f"select=*&tavern_id=eq.{tv.get('id')}");today_sales=[s for s in my if str(s.get("sale_date"))==str(date.today())];today_total=sum(float(s.get("total") or 0) for s in today_sales)
+ su=st.session_state.staff_user;tv=su.get("tavern") or {};st.header(f"👋 Hi {su.get('name')} - {tv.get('name')}");st.write(f"Role: {su.get('role')} | TAVERN SALES ONLY");ms=get("stock",f"select=*&tavern_id=eq.{tv.get('id')}");my=get("sales",f"select=*&tavern_id=eq.{tv.get('id')}");today_sales=[s for s in my if str(s.get("sale_date"))==str(date.today())];today_total=sum(float(s.get("total") or 0) for s in today_sales)
  st.subheader("🧾 Cash Till Today");k1,k2,k3=st.columns(3);k1.metric("💰 Money IN (Sales)",f"R{today_total:.2f}");k2.metric("🧾 No. of Sales",len(today_sales));k3.metric("💵 Cash in Till",f"R{today_total:.2f}")
  if st.session_state.last_slip:
   st.subheader("🧾 LAST SLIP - Print This");st.code(st.session_state.last_slip);st.download_button("📥 Download Slip (TXT)",data=st.session_state.last_slip,file_name="slip.txt",mime="text/plain");st.markdown('<button onclick="window.print()">🖨️ PRINT SLIP</button>',unsafe_allow_html=True)
- t1,t2,t3=st.tabs(["🛒 BASKET - Multi Item + Change","💰 Single Sell + Change","📷 Scanner Sell + Change"])
+ t1,t2,t3=st.tabs(["🛒 BASKET - Multi Item + Change","💰 Single Sell + Change","📷 LIVE SCAN + Basket"])
  with t1:
   st.subheader("🛒 Basket - Customer buying 2+ different items");st.info("1) Pick item + Qty > Add  2) Pick next item + Add  3) Enter Cash > Pay > Print Slip")
   if ms:
@@ -143,20 +159,28 @@ if menu=="Staff Dashboard" and st.session_state.staff_user:
     if cash<tot:st.error("Cash less!")
     else:post("sales",{"tavern_id":tv.get("id"),"tavern_name":tv.get("name"),"item":sel,"qty":sq,"total":tot,"sale_date":str(date.today())});patch("stock",f"id=eq.{it.get('id')}",{"qty":int(it.get("qty") or 0)-sq});st.session_state.last_slip=make_slip(tv.get("name"),su.get("name"),[{"item":sel,"qty":sq,"price":float(it.get("price") or 0),"total":tot}],tot,cash,change);st.success(f"✅ Sale R{tot:.2f} | Change R{change:.2f} | Slip ready!");st.rerun()
  with t3:
-  pic=st.camera_input("📷 Scan Barcode",key="staff_cam")
-  if pic:st.success("✅ Photo captured! Type barcode below.")
-  bc=st.text_input("Type Barcode",key="sb")
+  st.subheader("📷 LIVE SCAN - BEATS YOCO SPEED");st.info("🔫 Bluetooth scanner? Just scan - it types alone! 📷 Phone camera? Use LIVE SCAN below, copy number, paste in box.")
+  live_scanner("staff")
+  bc=st.text_input("🔫 Scan here - Bluetooth scanner types here OR paste LIVE SCAN number",key="sb",placeholder="Point scanner here and scan...").strip()
   if bc:
    fnd=[x for x in ms if str(x.get("barcode") or "")==str(bc).strip()]
    if fnd:
     f=fnd[0];st.success(f"✅ {f.get('item')} — R{f.get('price')} — Left: {f.get('qty')}");q2=st.number_input("Qty",min_value=1,value=1,key="sq2");tot2=float(f.get("price") or 0)*q2;cash2=st.number_input("💵 Cash Given (R)",min_value=0.0,value=float(tot2),step=10.0,key="cash2");ch2=cash2-tot2;st.metric("💸 CHANGE",f"R{ch2:.2f}")
-    if st.button("✅ Sell Scanned + Slip"):
+    if st.button("➕ Add Scanned to Basket"):
+     found=False
+     for b in st.session_state.basket:
+      if b["item"]==f.get("item"):b["qty"]+=q2;b["total"]=b["qty"]*float(f.get("price") or 0);found=True
+     if not found:st.session_state.basket.append({"item":f.get("item"),"qty":q2,"price":float(f.get("price") or 0),"total":tot2,"id":f.get("id"),"stock_qty":f.get("qty")})
+     st.success(f"Added {f.get('item')} to Basket! Go to BASKET tab to Pay.");st.rerun()
+    if st.button("✅ Sell Scanned NOW + Slip"):
      if cash2<tot2:st.error("Cash less!")
      else:post("sales",{"tavern_id":tv.get("id"),"tavern_name":tv.get("name"),"item":f.get("item"),"qty":q2,"total":tot2,"sale_date":str(date.today())});patch("stock",f"id=eq.{f.get('id')}",{"qty":int(f.get("qty") or 0)-q2});st.session_state.last_slip=make_slip(tv.get("name"),su.get("name"),[{"item":f.get("item"),"qty":q2,"price":float(f.get("price") or 0),"total":tot2}],tot2,cash2,ch2);st.success("✅ Sold + Slip ready!");st.rerun()
-   else:st.warning("Barcode not found")
+   else:
+    st.warning("Barcode not found in Stock - Add it first in Owner Stock");si=st.text_input("Product Name for this Barcode");spr=st.number_input("Sell Price R",min_value=0.0,value=0.0)
+    if st.button("Save Scanned Item") and si:post("stock",{"tavern_id":tv.get("id"),"tavern_name":tv.get("name"),"item":si,"qty":1,"cost":0,"price":spr,"barcode":bc});st.success("Scanned saved!");st.rerun()
  st.caption(COPYRIGHT)
 if menu=="Dashboard" and st.session_state.user:
- u=st.session_state.user;st.header(f"Welcome {u.get('name')} 🍻");my_sales=get("sales",f"select=*&tavern_id=eq.{u.get('id')}");my_stock=get("stock",f"select=*&tavern_id=eq.{u.get('id')}");my_staff=get("staff",f"select=*&tavern_id=eq.{u.get('id')}");mt=sum(float(s.get("total") or 0) for s in my_sales);mtd=sum(float(s.get("total") or 0) for s in my_sales if str(s.get("sale_date"))==str(date.today()));sv=sum(float(s.get("price") or 0)*int(s.get("qty") or 0) for s in my_stock);a,b,c=st.columns(3);a.metric("Today's Sales",f"R{mtd:.2f}");b.metric("Total Sales",f"R{mt:.2f}");c.metric("Stock Value",f"R{sv:.2f}")
+ u=st.session_state.user;st.header(f"Welcome {u.get('name')} 🍻 - TAVERN OWNER");my_sales=get("sales",f"select=*&tavern_id=eq.{u.get('id')}");my_stock=get("stock",f"select=*&tavern_id=eq.{u.get('id')}");my_staff=get("staff",f"select=*&tavern_id=eq.{u.get('id')}");mt=sum(float(s.get("total") or 0) for s in my_sales);mtd=sum(float(s.get("total") or 0) for s in my_sales if str(s.get("sale_date"))==str(date.today()));sv=sum(float(s.get("price") or 0)*int(s.get("qty") or 0) for s in my_stock);a,b,c=st.columns(3);a.metric("Today's Sales",f"R{mtd:.2f}");b.metric("Total Sales",f"R{mt:.2f}");c.metric("Stock Value",f"R{sv:.2f}")
  if st.session_state.last_slip_owner:
   st.subheader("🧾 LAST SLIP");st.code(st.session_state.last_slip_owner);st.download_button("📥 Download Slip",data=st.session_state.last_slip_owner,file_name="slip.txt",mime="text/plain")
  if my_sales:
@@ -164,9 +188,9 @@ if menu=="Dashboard" and st.session_state.user:
  else:st.info("No sales yet.")
  if my_stock:
   df2=pd.DataFrame(my_stock);st.write("**📦 Stock Left**");st.bar_chart(df2.set_index("item")["qty"])
- tab1,tab2,tab3,tab4,tab5,tab6=st.tabs(["📦 Stock","🛒 Basket Till + Slip","💰 Sales","👥 Staff","📷 Scanner","💳 Payment & Address"])
+ tab1,tab2,tab3,tab4,tab5,tab6=st.tabs(["📦 Stock","🛒 Basket Till + Slip","💰 Sales","👥 Staff","📷 LIVE SCAN","💳 Payment & Address"])
  with tab1:
-  item=st.text_input("Item");bc2=st.text_input("Barcode");qty=st.number_input("Qty",min_value=1,value=12);cost=st.number_input("Cost Price R",min_value=0.0,value=0.0);price=st.number_input("Sell Price R",min_value=0.0,value=0.0)
+  item=st.text_input("Item");bc2=st.text_input("Barcode - Scan here with Bluetooth scanner");qty=st.number_input("Qty",min_value=1,value=12);cost=st.number_input("Cost Price R",min_value=0.0,value=0.0);price=st.number_input("Sell Price R",min_value=0.0,value=0.0)
   if st.button("Add Stock"):
    if post("stock",{"tavern_id":u.get("id"),"tavern_name":u.get("name"),"item":item,"qty":qty,"cost":cost,"price":price,"barcode":bc2}):st.success("Added!");st.rerun()
    else:st.error("Add Stock FAILED")
@@ -212,9 +236,8 @@ if menu=="Dashboard" and st.session_state.user:
    if post("staff",{"tavern_id":u.get("id"),"tavern_name":u.get("name"),"name":sn,"role":sr,"phone":sph,"pin":hash_pin(spn)}):st.success("Staff added! Tell them PIN: "+spn);st.rerun()
    else:st.error("Add Staff FAILED")
  with tab5:
-  st.subheader("📷 Scanner");pic=st.camera_input("Scan Barcode / QR")
-  if pic:st.success("Photo captured.")
-  bc=st.text_input("Or type Barcode")
+  st.subheader("📷 LIVE SCAN - Owner");live_scanner("owner")
+  bc=st.text_input("🔫 Scan here OR paste LIVE SCAN number",key="obc")
   if bc:
    fnd=[x for x in my_stock if str(x.get("barcode") or "")==str(bc).strip()]
    if fnd:
@@ -233,5 +256,3 @@ if menu=="Dashboard" and st.session_state.user:
    if patch("taverns",f"id=eq.{u.get('id')}",{"tavern_address":addr,"pay_method":pm,"bank_name":bn,"acc_no":an,"acc_holder":ah,"branch_code":br}):st.session_state.user.update({"tavern_address":addr,"pay_method":pm,"bank_name":bn,"acc_no":an,"acc_holder":ah,"branch_code":br});st.success("✅ Saved!");st.rerun()
    else:st.error("Save FAILED")
  st.caption(COPYRIGHT)
-  
-   
