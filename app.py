@@ -1,12 +1,10 @@
 import streamlit as st
 import requests, urllib.parse, datetime
-
 URL = "https://pjfxfjktlfuygexnpoj.supabase.co"
 KEY = "sb_publishable_rtt27KyRg4XbaoXGzj4EZA_S611-t2V2"
 HEADERS = {"apikey": KEY, "Authorization": f"Bearer {KEY}", "Content-Type": "application/json", "Prefer": "return=representation"}
 ADMIN_PASSWORD = "admin123"
 ADMIN_PHONE = "0761156354"
-
 class FakeResp:
     def json(self): return []
     status_code = 200
@@ -30,13 +28,11 @@ def patch(table, q, data):
 def delete(table, q):
     try: return requests.delete(f"{URL}/rest/v1/{table}?{q}", headers=HEADERS, timeout=15)
     except: return FakeResp()
-
 st.set_page_config(page_title="TavernPro SA", page_icon="🍺", layout="wide")
 st.markdown("# 🍺 TavernPro SA")
 if "role" not in st.session_state: st.session_state.role = None
 if "tavern" not in st.session_state: st.session_state.tavern = None
 if "staff" not in st.session_state: st.session_state.staff = None
-
 if not st.session_state.role:
     tab1, tab2, tab3, tab4 = st.tabs(["👤 Owner Login", "👥 Staff Login", "🆕 Register Tavern", "🛡️ Admin Login"])
     with tab1:
@@ -71,39 +67,28 @@ if not st.session_state.role:
                     else: st.error("Wrong Name or PIN.")
     with tab3:
         st.markdown("### Register New Tavern - R199 Token")
-        st.info("Step 1: Pay R199 to Capitec 1436442859. Step 2: Enter Token from Admin. Step 3: Fill form. Your tavern WILL appear in Admin list.")
-        # NO FORM - so we can show real error
+        st.info("Step 1: Pay R199 to Capitec 1436442859. Step 2: Enter Token from Admin. Step 3: Fill form.")
         tn = st.text_input("Tavern Name", key="reg_tn")
         on = st.text_input("Owner Name", key="reg_on")
         ph = st.text_input("Phone (will be login)", key="reg_ph")
         pw = st.text_input("Create Owner Password", type="password", key="reg_pw")
         loc = st.text_input("Location", key="reg_loc")
-        token = st.text_input("Token / Proof Code (from Admin after payment) - MUST MATCH", key="reg_token")
+        token = st.text_input("Token / Proof Code (from Admin) - MUST MATCH", key="reg_token")
         if st.button("✅ Register Tavern - SAVE TO DATABASE"):
-            if not tn or not on or not ph or not pw or not token:
-                st.error("❌ Fill ALL fields including TOKEN!")
+            if not tn or not on or not ph or not pw or not token: st.error("❌ Fill ALL fields including TOKEN!")
             else:
-                # 1. CHECK TOKEN EXISTS
                 tok_list = safe_json(get("invite_tokens", f"code=eq.{urllib.parse.quote(token.strip().upper())}&select=*"))
-                if not tok_list:
-                    st.error(f"❌ TOKEN '{token.strip().upper()}' NOT FOUND! Ask Admin to create it first. Check spelling - must be same as Admin created.")
-                    st.write(f"DEBUG: Checked invite_tokens for code={token.strip().upper()}, found 0")
-                elif tok_list[0].get("used") == True:
-                    st.error(f"❌ TOKEN '{token}' ALREADY USED! Each token can be used ONCE. Ask Admin for new token.")
+                if not tok_list: st.error(f"❌ TOKEN '{token.strip().upper()}' NOT FOUND! Ask Admin to create it first.")
+                elif tok_list[0].get("is_used") == True: st.error(f"❌ TOKEN '{token}' ALREADY USED! Ask Admin for new token.")
                 else:
-                    # 2. SAVE TAVERN
                     st.write("Token found! Saving tavern...")
                     r = insert("taverns", {"tavern_name": tn.strip(), "owner_name": on.strip(), "phone": ph.strip(), "password": pw.strip(), "location": loc.strip(), "is_active": True})
                     st.write(f"DEBUG Tavern Save Status: {getattr(r,'status_code','?')}")
                     st.write(f"DEBUG Tavern Reply: {getattr(r,'text','')[:600]}")
                     if getattr(r, "status_code", 0) in [200,201]:
-                        st.success(f"✅ SUCCESS! Tavern '{tn}' SAVED in Database! Now login as Owner.")
-                        # 3. MARK TOKEN AS USED
-                        patch("invite_tokens", f"code=eq.{urllib.parse.quote(token.strip().upper())}", {"used": True})
-                        st.info("Token marked as USED - cannot be reused.")
-                    else:
-                        st.error("❌ TAVERN NOT SAVED! See DEBUG above. Screenshot this to me!")
-                        st.error("Common fix: Run the SQL in STEP 1 to disable RLS and add columns.")
+                        st.success(f"✅ SUCCESS! Tavern '{tn}' SAVED! Now login as Owner.")
+                        patch("invite_tokens", f"code=eq.{urllib.parse.quote(token.strip().upper())}", {"is_used": True, "used_by": tn.strip()})
+                    else: st.error("❌ TAVERN NOT SAVED! Screenshot DEBUG above.")
     with tab4:
         st.markdown("### Admin Login")
         apwd = st.text_input("Admin Password", type="password", key="a_pwd")
@@ -111,14 +96,12 @@ if not st.session_state.role:
             if apwd == ADMIN_PASSWORD: st.session_state.role = "admin"; st.rerun()
             else: st.error("Wrong Admin Password")
     st.stop()
-
 tavern = st.session_state.tavern
 role = st.session_state.role
 if role in ["owner","staff"]:
     st.markdown(f"### 🏪 {tavern['tavern_name']} | {role.upper()} | Staff: {st.session_state.staff['name'] if st.session_state.staff else tavern.get('owner_name','')}")
     if st.button("Logout"): st.session_state.role = None; st.session_state.tavern = None; st.session_state.staff = None; st.rerun()
     tid = tavern['id']
-
 if role == "admin":
     st.markdown("## 🛡️ MY MONEY DASHBOARD - Admin Only")
     if st.button("Logout Admin"): st.session_state.role = None; st.rerun()
@@ -139,21 +122,18 @@ if role == "admin":
         new_code = my_code.strip().upper()
         if not new_code: st.error("Please type a code first!")
         else:
-            r = insert("invite_tokens", {"code": new_code, "tavern_name": t_name_for_token, "phone": t_phone_for_token, "amount": 199, "used": False})
+            r = insert("invite_tokens", {"code": new_code, "tavern_name": t_name_for_token, "phone": t_phone_for_token, "amount": 199, "is_used": False, "used_by": t_name_for_token})
             if getattr(r, "status_code", 0) in [200,201]:
                 st.success(f"✅ TOKEN SAVED: {new_code} for {t_name_for_token}")
                 msg = urllib.parse.quote(f"Hi {t_name_for_token}, your TavernPro Token is: {new_code}. Thank you for paying R199! - Admin")
                 st.markdown(f"[📲 Send Token on WhatsApp](https://wa.me/27{ADMIN_PHONE[1:]}?text={msg})")
-            else:
-                st.error(f"❌ Save FAILED: {getattr(r,'text','')[:400]}")
-                r2 = insert("invite_tokens", {"code": new_code})
-                if getattr(r2, "status_code", 0) in [200,201]: st.success(f"✅ SAVED simple version: {new_code}")
+            else: st.error(f"❌ Save FAILED: {getattr(r,'text','')[:400]}")
     st.markdown("#### 📋 All Saved Tokens")
     all_tokens = safe_json(get("invite_tokens", "select=*&order=id.desc"))
     if not all_tokens: st.info("No tokens yet.")
     else:
         for tk in all_tokens:
-            c1,c2,c3 = st.columns([3,1,1]); c1.write(f"**{tk.get('code')}** - {tk.get('tavern_name','')} - {tk.get('phone','')}"); c2.write("✅ USED" if tk.get('used') else "🆕 NEW")
+            c1,c2,c3 = st.columns([3,1,1]); c1.write(f"**{tk.get('code')}** - {tk.get('tavern_name','')} / {tk.get('used_by','')} - {tk.get('phone','')}"); c2.write("✅ USED" if tk.get('is_used') else "🆕 NEW")
             if c3.button("Delete Token", key=f"del_tok_{tk.get('id')}"): delete("invite_tokens", f"id=eq.{tk.get('id')}"); st.rerun()
     st.markdown("---")
     st.markdown("#### All Taverns - Lock / Unlock / Reset Owner Password")
@@ -164,7 +144,6 @@ if role == "admin":
         if col4.button("Reset PWD", key=f"reset_{t['id']}"):
             if new_pwd_admin: patch("taverns", f"id=eq.{t['id']}", {"password": new_pwd_admin.strip()}); st.success(f"Changed to {new_pwd_admin}"); st.rerun()
     st.stop()
-
 tabs = st.tabs(["🛒 Sell", "📦 Stock", "📊 Sales", "💰 Money", "🧾 Expenses", "👥 Staff", "⚙️ Settings"])
 with tabs[0]:
     st.markdown("### 🛒 Sell")
