@@ -1,6 +1,6 @@
 import streamlit as st
 import requests
-URL = "https://pjfxfjktlfuygexnpoj.supabase.co"
+URL = "https://pjfxffjktlfuygexnpoj.supabase.co"
 KEY = "sb_publishable_rtt27KyRg4XbaoXGzj4EZA_S611-t2V2"
 HEADERS = {"apikey": KEY, "Authorization": f"Bearer {KEY}", "Content-Type": "application/json"}
 
