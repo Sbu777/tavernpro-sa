@@ -25,6 +25,12 @@ def patch(t, q, d):
         r = requests.patch(f"{URL}/rest/v1/{t}?{q}", headers=HEADERS, json=d, timeout=15)
         return r.status_code in [200,204]
     except: return False
+# --- EDIT: FIRE helper ---
+def delete_row(t, q):
+    try:
+        r = requests.delete(f"{URL}/rest/v1/{t}?{q}", headers=HEADERS, timeout=15)
+        return r.status_code in [200,204]
+    except: return False
 
 st.set_page_config(page_title="TavernPro", page_icon="🍺")
 st.title("🍺 TavernPro SA")
@@ -32,7 +38,6 @@ if "user" not in st.session_state: st.session_state.user=None
 if "staff_user" not in st.session_state: st.session_state.staff_user=None
 if "is_admin" not in st.session_state: st.session_state.is_admin=False
 
-# Menu - EDIT: Added Staff Login
 if st.session_state.staff_user:
     menu = st.sidebar.selectbox("Menu", ["Staff Dashboard", "Logout"])
 elif not st.session_state.user:
@@ -72,7 +77,6 @@ if menu=="Tavern Login":
         elif rows[0].get("is_active") == False: st.error("⛔ This tavern is BLOCKED. Contact Admin to unblock.")
         else: st.session_state.user=rows[0]; st.rerun()
 
-# --- EDIT: STAFF LOGIN ---
 if menu=="Staff Login":
     st.header("👥 Staff Login - Sales Only")
     st.write("Staff can only do Sales + Scanner. They cannot see Stock, Staff, Payment or Admin.")
@@ -147,7 +151,6 @@ if menu=="Admin Login":
         for t in all_tokens:
             st.write(f"**{t.get('code')}** | {t.get('tavern_name') or t.get('used_by')} | Used: {t.get('is_used')}")
 
-# --- EDIT: STAFF DASHBOARD - SALES ONLY ---
 if menu=="Staff Dashboard" and st.session_state.staff_user:
     su = st.session_state.staff_user
     tv = su.get("tavern") or {}
@@ -201,17 +204,13 @@ if menu=="Dashboard" and st.session_state.user:
     a.metric("Today's Sales", f"R{my_today:.2f}")
     b.metric("Total Sales", f"R{my_total:.2f}")
     c.metric("Stock Value", f"R{stock_val:.2f}")
-
-    # --- EDIT: GRAPHS ---
     st.subheader("📊 Graphs - Sales & Stock")
     if my_sales:
         df_sales = pd.DataFrame(my_sales)
-        # Sales per Item
         if "item" in df_sales.columns and "total" in df_sales.columns:
             by_item = df_sales.groupby("item")["total"].sum()
             st.write("**💰 Sales per Item**")
             st.bar_chart(by_item)
-        # Sales per Day
         if "sale_date" in df_sales.columns:
             by_day = df_sales.groupby("sale_date")["total"].sum()
             st.write("**📈 Sales per Day**")
@@ -223,7 +222,6 @@ if menu=="Dashboard" and st.session_state.user:
             st.write("**📦 Stock Left per Item**")
             st.bar_chart(df_stock.set_index("item")["qty"])
     else: st.info("No stock yet.")
-
     tab1, tab2, tab3, tab4, tab5 = st.tabs(["📦 Stock", "💰 Sales", "👥 Staff", "📷 Scanner", "💳 Payment & Address"])
     with tab1:
         item = st.text_input("Item (e.g. Castle 750ml)")
@@ -233,10 +231,8 @@ if menu=="Dashboard" and st.session_state.user:
         price = st.number_input("Sell Price R", min_value=0.0, value=0.0)
         if st.button("Add Stock"):
             ok = post("stock", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "item": item, "qty": qty, "cost": cost, "price": price, "barcode": barcode_stock})
-            if ok:
-                st.success("Added!"); st.rerun()
-            else:
-                st.error("❌ Add Stock FAILED")
+            if ok: st.success("Added!"); st.rerun()
+            else: st.error("❌ Add Stock FAILED")
         st.subheader("📦 My Stock List")
         if not my_stock: st.info("No stock yet for this tavern.")
         else:
@@ -261,13 +257,21 @@ if menu=="Dashboard" and st.session_state.user:
                 st.success(f"Sale R{total} recorded!"); st.rerun()
         for sa in my_sales:
             st.write(f"{sa.get('sale_date')} — {sa.get('item')} x{sa.get('qty')} = R{sa.get('total')}")
+    # --- EDIT: STAFF + FIRE ---
     with tab3:
         st.subheader("👥 Staff Dashboard")
         st.metric("👥 Total Staff", len(my_staff))
         if not my_staff: st.info("No staff yet.")
         else:
             for sf in my_staff:
-                st.write(f"👤 {sf.get('name')} — {sf.get('role')} — {sf.get('phone')} — PIN: {sf.get('pin') or 'No PIN'}")
+                c1, c2 = st.columns([3, 1])
+                with c1:
+                    st.write(f"👤 {sf.get('name')} — {sf.get('role')} — {sf.get('phone')} — PIN: {sf.get('pin') or 'No PIN'}")
+                with c2:
+                    if st.button("🔥 Fire", key=f"fire_{sf.get('id')}"):
+                        if delete_row("staff", f"id=eq.{sf.get('id')}"):
+                            st.success(f"{sf.get('name')} fired!"); st.rerun()
+                        else: st.error("Failed to fire")
             sbuf = io.StringIO()
             sw = csv.writer(sbuf)
             sw.writerow(["Tavern", "Name", "Role", "Phone", "PIN"])
@@ -315,8 +319,7 @@ if menu=="Dashboard" and st.session_state.user:
         st.write(f"Tavern: **{u.get('name')}** | Phone: {u.get('phone')}")
         if u.get("tavern_address") or u.get("bank_name"):
             st.success(f"✅ Saved: {u.get('tavern_address') or ''} | {u.get('pay_method') or ''} | {u.get('bank_name') or ''} | Holder: {u.get('acc_holder') or ''}")
-        else:
-            st.info("No payment details saved yet. Fill below and Save.")
+        else: st.info("No payment details saved yet. Fill below and Save.")
         pay_options = ["Cash", "Card", "EFT / Bank Transfer", "PayFast", "SnapScan / Zapper"]
         cur_pay = u.get("pay_method") if u.get("pay_method") in pay_options else "Cash"
         pay_method = st.selectbox("Payment Method", pay_options, index=pay_options.index(cur_pay))
@@ -331,9 +334,3 @@ if menu=="Dashboard" and st.session_state.user:
                 st.session_state.user.update({"tavern_address": tavern_address, "pay_method": pay_method, "bank_name": bank_name, "acc_no": acc_no, "acc_holder": acc_holder, "branch_code": branch})
                 st.success(f"✅ Saved to Supabase!"); st.rerun()
             else: st.error("❌ Save FAILED - run the ALTER TABLE taverns SQL first.")
-       
-               
-   
-              
-       
-               
