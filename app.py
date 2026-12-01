@@ -1,4 +1,4 @@
- import streamlit as st
+import streamlit as st
 import requests, urllib.parse, datetime
 
 URL = "https://pjfxfjktlfuygexnpoj.supabase.co"
