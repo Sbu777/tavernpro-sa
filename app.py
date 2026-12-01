@@ -1,5 +1,5 @@
 import streamlit as st
-import requests, urllib.parse, datetime, random, string
+import requests, urllib.parse, datetime
 
 # ===== YOUR REAL SUPABASE - DO NOT CHANGE =====
 URL = "https://pjfxfjktlfuygexnpoj.supabase.co"
@@ -171,32 +171,36 @@ if role == "admin":
     c5.metric("🛒 All Sales", f"R{total_sales:.2f}")
     st.metric("📈 All Profit", f"R{total_profit:.2f}")
 
-    # ===== 🎟️ TOKEN GENERATOR - FIXED TO USE invite_tokens =====
+    # ===== 🎟️ TOKEN - YOU TYPE YOUR OWN CODE =====
     st.markdown("---")
-    st.markdown("#### 🎟️ TOKEN GENERATOR - Your R199 Money Maker")
-    st.info("How it works: Tavern pays you R199 > You generate Token here > Send Token to tavern on WhatsApp > Tavern enters Token when they Register.")
+    st.markdown("#### 🎟️ TOKEN - Type Your Own Code")
+    st.info("You decide the code. Example: JAZZ199, MAMA123, THABO1. Type it below, save it, send it to the tavern.")
     
     with st.form("gen_token"):
-        t_name_for_token = st.text_input("Tavern Name who paid (e.g. KwaMama Tavern)")
+        t_name_for_token = st.text_input("Tavern Name who paid")
         t_phone_for_token = st.text_input("Tavern Phone who paid")
-        if st.form_submit_button("🎟️ GENERATE TOKEN - R199"):
-            new_code = ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
-            r = insert("invite_tokens", {"code": new_code, "tavern_name": t_name_for_token, "phone": t_phone_for_token, "amount": 199, "used": False})
-            if getattr(r, "status_code", 0) in [200,201]:
-                st.success(f"✅ TOKEN GENERATED: **{new_code}** for {t_name_for_token}")
-                st.code(new_code)
-                msg = urllib.parse.quote(f"Hi {t_name_for_token}, your TavernPro Token is: {new_code}. Enter it when you Register. Thank you for paying R199! - Admin")
-                st.markdown(f"[📲 Send Token on WhatsApp](https://wa.me/27{ADMIN_PHONE[1:]}?text={msg})")
+        my_code = st.text_input("TYPE YOUR OWN TOKEN CODE HERE (e.g. JAZZ199)")
+        if st.form_submit_button("💾 SAVE MY TOKEN - R199"):
+            new_code = my_code.strip().upper()
+            if not new_code:
+                st.error("Please type a code first! E.g. JAZZ199")
             else:
-                st.error(f"Failed to save token: {getattr(r,'text','')[:300]} - Check invite_tokens columns in Supabase")
-                st.code(new_code)
-                st.info("Copy this code manually and send it, even if save failed.")
-            st.rerun()
+                r = insert("invite_tokens", {"code": new_code, "tavern_name": t_name_for_token, "phone": t_phone_for_token, "amount": 199, "used": False})
+                if getattr(r, "status_code", 0) in [200,201]:
+                    st.success(f"✅ TOKEN SAVED: **{new_code}** for {t_name_for_token}")
+                    st.code(new_code)
+                    msg = urllib.parse.quote(f"Hi {t_name_for_token}, your TavernPro Token is: {new_code}. Enter it when you Register. Thank you for paying R199! - Admin")
+                    st.markdown(f"[📲 Send Token on WhatsApp](https://wa.me/27{ADMIN_PHONE[1:]}?text={msg})")
+                else:
+                    st.error(f"Failed to save: {getattr(r,'text','')[:300]}")
+                    st.code(new_code)
+                    st.info("Copy this code manually and send it.")
+                st.rerun()
     
-    st.markdown("#### 📋 All Generated Tokens")
+    st.markdown("#### 📋 All Saved Tokens")
     all_tokens = safe_json(get("invite_tokens", "select=*&order=id.desc"))
     if not all_tokens:
-        st.info("No tokens yet. Generate your first one above.")
+        st.info("No tokens yet. Save your first one above.")
     else:
         for tk in all_tokens:
             c1,c2,c3 = st.columns([3,1,1])
