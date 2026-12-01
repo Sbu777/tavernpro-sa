@@ -3,7 +3,7 @@ import requests
 from datetime import date
 
 URL = "https://pjfxffjktlfuygexnpoj.supabase.co"
-KEY = "PASTE-YOUR-WORKING-KEY-HERE"  # same key that gave 200
+KEY = "sb_publishable_rtt27KyRg4XbaoXGzj4EZA_S611-t2V"  # same key that gave 200
 HEADERS = {"apikey": KEY, "Authorization": f"Bearer {KEY}", "Content-Type": "application/json", "Prefer": "return=representation"}
 
 def get(t, q="select=*"):
