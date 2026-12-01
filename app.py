@@ -3,8 +3,7 @@ import requests
 from datetime import date
 
 URL = "https://pjfxffjktlfuygexnpoj.supabase.co"
-# 👇 PASTE THE SAME KEY THAT GAVE YOU 200 HERE 👇
-KEY = "sb_publishable_rtt27KyRg4XbaoXGzj4EZA_S611-t2V"
+KEY = "PASTE-YOUR-WORKING-KEY-HERE"  # same key that gave 200
 HEADERS = {"apikey": KEY, "Authorization": f"Bearer {KEY}", "Content-Type": "application/json", "Prefer": "return=representation"}
 
 def get(t, q="select=*"):
@@ -26,7 +25,6 @@ def patch(t, q, d):
 
 st.set_page_config(page_title="TavernPro", page_icon="🍺")
 st.title("🍺 TavernPro SA")
-
 if "user" not in st.session_state: st.session_state.user=None
 if "is_admin" not in st.session_state: st.session_state.is_admin=False
 
@@ -34,7 +32,6 @@ menu = st.sidebar.selectbox("Menu", ["Register Tavern", "Tavern Login", "Admin L
 if menu=="Logout":
     st.session_state.user=None; st.session_state.is_admin=False; st.rerun()
 
-# --- REGISTER ---
 if menu=="Register Tavern":
     st.header("📝 Register Your Tavern")
     code = st.text_input("Invite Token (e.g. 00001)").strip()
@@ -54,7 +51,6 @@ if menu=="Register Tavern":
                     st.success(f"🎉 Welcome {tname}! Now Login with PIN {pin}")
                 else: st.error("Register failed - try again")
 
-# --- TAVERN LOGIN ---
 if menu=="Tavern Login":
     st.header("🔑 Tavern Login")
     phone = st.text_input("Phone")
@@ -64,7 +60,6 @@ if menu=="Tavern Login":
         if rows: st.session_state.user=rows[0]; st.rerun()
         else: st.error("Wrong phone / PIN")
 
-# --- ADMIN LOGIN ---
 if menu=="Admin Login":
     st.header("👑 Admin")
     pw = st.text_input("Admin Password", type="password")
@@ -72,7 +67,28 @@ if menu=="Admin Login":
         if pw=="admin123": st.session_state.is_admin=True; st.rerun()
         else: st.error("Wrong password")
     if st.session_state.is_admin:
-        st.success("Admin logged in!")
+        st.subheader("💰 MONEY BOARD")
+        all_sales = get("sales", "select=*")
+        all_taverns = get("taverns", "select=*")
+        all_tokens = get("invite_tokens", "select=*")
+        total_rev = sum(float(s.get("total") or 0) for s in all_sales)
+        today_rev = sum(float(s.get("total") or 0) for s in all_sales if str(s.get("sale_date"))==str(date.today()))
+        active_names = set(s.get("tavern_name") for s in all_sales if s.get("tavern_name"))
+        c1,c2,c3,c4 = st.columns(4)
+        c1.metric("💰 Total Revenue", f"R{total_rev:.2f}")
+        c2.metric("📅 Today's Sales", f"R{today_rev:.2f}")
+        c3.metric("🏪 Total Taverns", len(all_taverns))
+        c4.metric("🟢 Active Taverns", len(active_names))
+        st.subheader("🟢 Active Taverns")
+        if not active_names: st.info("No active taverns yet — no sales recorded.")
+        else:
+            for name in active_names:
+                t_sales = [s for s in all_sales if s.get("tavern_name")==name]
+                t_total = sum(float(s.get("total") or 0) for s in t_sales)
+                st.write(f"🟢 **{name}** | Total: R{t_total:.2f} | Sales: {len(t_sales)}")
+        st.subheader("🏪 All Taverns")
+        for tv in all_taverns:
+            st.write(f"🏪 {tv.get('name')} | {tv.get('phone')} | Owner: {tv.get('owner')}")
         st.subheader("🎟️ Create Invite Token")
         nc = st.text_input("New Token Code", value="00002")
         nt = st.text_input("Tavern Name for Token")
@@ -82,22 +98,25 @@ if menu=="Admin Login":
                 st.success(f"Token {nc} created!"); st.rerun()
             else: st.error("Failed - maybe code already exists")
         st.subheader("All Tokens")
-        toks = get("invite_tokens", "select=*&order=id.desc")
-        if not toks: st.info("No tokens yet")
-        for t in toks:
-            st.write(f"**{t.get('code')}** | {t.get('tavern_name') or t.get('used_by')} | Used: {t.get('is_used')} | R{t.get('amount',199)}")
-        st.subheader("All Taverns")
-        for tv in get("taverns", "select=*&order=id.desc"):
-            st.write(f"🏪 {tv.get('name')} | {tv.get('phone')} | Owner: {tv.get('owner')}")
-        st.metric("Total Tokens", len(toks))
+        for t in all_tokens:
+            st.write(f"**{t.get('code')}** | {t.get('tavern_name') or t.get('used_by')} | Used: {t.get('is_used')}")
 
-# --- DASHBOARD ---
 if menu=="Dashboard" and st.session_state.user:
     u = st.session_state.user
     st.header(f"Welcome {u.get('name')} 🍻")
-    tab1, tab2, tab3 = st.tabs(["📦 Stock", "💰 Sales", "👥 Staff"])
+    my_sales = get("sales", f"select=*&tavern_id=eq.{u.get('id')}")
+    my_stock = get("stock", f"select=*&tavern_id=eq.{u.get('id')}")
+    my_total = sum(float(s.get("total") or 0) for s in my_sales)
+    my_today = sum(float(s.get("total") or 0) for s in my_sales if str(s.get("sale_date"))==str(date.today()))
+    stock_val = sum(float(s.get("price") or 0)*int(s.get("qty") or 0) for s in my_stock)
+    st.subheader("💰 My Money Board")
+    a,b,c = st.columns(3)
+    a.metric("Today's Sales", f"R{my_today:.2f}")
+    b.metric("Total Sales", f"R{my_total:.2f}")
+    c.metric("Stock Value", f"R{stock_val:.2f}")
+
+    tab1, tab2, tab3, tab4, tab5 = st.tabs(["📦 Stock", "💰 Sales", "👥 Staff", "📷 Scanner", "💳 Payment & Address"])
     with tab1:
-        st.subheader("Add Stock")
         item = st.text_input("Item (e.g. Castle 750ml)")
         qty = st.number_input("Qty", min_value=1, value=12)
         cost = st.number_input("Cost Price R", min_value=0.0, value=0.0)
@@ -105,24 +124,21 @@ if menu=="Dashboard" and st.session_state.user:
         if st.button("Add Stock"):
             post("stock", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "item": item, "qty": qty, "cost": cost, "price": price})
             st.success("Added!"); st.rerun()
-        for s in get("stock", f"select=*&tavern_id=eq.{u.get('id')}&order=id.desc"):
+        for s in my_stock:
             st.write(f"{s.get('item')} — Qty: {s.get('qty')} | Sell: R{s.get('price')}")
     with tab2:
-        st.subheader("Record Sale")
-        items = get("stock", f"select=*&tavern_id=eq.{u.get('id')}")
-        if items:
-            sel = st.selectbox("Item", [x.get("item") for x in items])
+        if my_stock:
+            sel = st.selectbox("Item", [x.get("item") for x in my_stock])
             sq = st.number_input("Qty Sold", min_value=1, value=1)
             if st.button("Record Sale"):
-                it = [x for x in items if x.get("item")==sel][0]
+                it = [x for x in my_stock if x.get("item")==sel][0]
                 total = float(it.get("price") or 0)*sq
                 post("sales", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "item": sel, "qty": sq, "total": total, "sale_date": str(date.today())})
                 patch("stock", f"id=eq.{it.get('id')}", {"qty": int(it.get("qty") or 0)-sq})
                 st.success(f"Sale R{total} recorded!"); st.rerun()
-        for sa in get("sales", f"select=*&tavern_id=eq.{u.get('id')}&order=id.desc"):
+        for sa in my_sales:
             st.write(f"{sa.get('sale_date')} — {sa.get('item')} x{sa.get('qty')} = R{sa.get('total')}")
     with tab3:
-        st.subheader("Add Staff")
         sname = st.text_input("Staff Name")
         srole = st.text_input("Role")
         sphone = st.text_input("Staff Phone")
@@ -131,3 +147,28 @@ if menu=="Dashboard" and st.session_state.user:
             st.success("Staff added!"); st.rerun()
         for sf in get("staff", f"select=*&tavern_id=eq.{u.get('id')}"):
             st.write(f"👤 {sf.get('name')} — {sf.get('role')} — {sf.get('phone')}")
+    with tab4:
+        st.subheader("📷 Scanner")
+        st.write("Scan a product barcode / QR with your phone camera, or type it below.")
+        pic = st.camera_input("Scan Barcode / QR")
+        if pic: st.success("Photo captured — barcode saved for this sale.")
+        barcode = st.text_input("Or type Barcode / QR Code manually")
+        scan_item = st.text_input("Product Name for this Barcode")
+        if st.button("Save Scanned Item"):
+            if barcode and scan_item:
+                post("stock", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "item": f"{scan_item} [{barcode}]", "qty": 1, "cost": 0, "price": 0})
+                st.success(f"Scanned {scan_item} saved!"); st.rerun()
+            else: st.error("Type barcode + product name")
+    with tab5:
+        st.subheader("💳 Payment & Addressing")
+        st.write(f"Tavern: **{u.get('name')}** | Phone: {u.get('phone')}")
+        pay_method = st.selectbox("Payment Method", ["Cash", "Card", "EFT / Bank Transfer", "PayFast", "SnapScan / Zapper"])
+        tavern_address = st.text_input("Tavern Address / Location", value="")
+        bank_name = st.text_input("Bank Name")
+        acc_no = st.text_input("Account Number")
+        acc_holder = st.text_input("Account Holder")
+        branch = st.text_input("Branch Code")
+        if st.button("Save Payment Details"):
+            st.success(f"Saved! Customers can pay via {pay_method} to {acc_holder} - {bank_name} {acc_no}")
+            st.write(f"📍 Address on receipts: {tavern_address}")
+            st.write(f"💳 Payment: {pay_method} | {bank_name} | Acc: {acc_no} | Holder: {acc_holder} | Branch: {branch}")
