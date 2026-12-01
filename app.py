@@ -1,5 +1,5 @@
 import streamlit as st
-import requests, urllib.parse, datetime
+import requests, urllib.parse, datetime, random, string
 
 # ===== YOUR REAL SUPABASE - DO NOT CHANGE =====
 URL = "https://pjfxfjktlfuygexnpoj.supabase.co"
@@ -8,7 +8,7 @@ HEADERS = {"apikey": KEY, "Authorization": f"Bearer {KEY}", "Content-Type": "app
 ADMIN_PASSWORD = "admin123"
 ADMIN_PHONE = "0761156354"
 
-# ===== FIXED HELPERS =====
+# ===== HELPERS =====
 class FakeResp:
     def json(self):
         return []
@@ -155,12 +155,13 @@ if role == "admin":
     all_t = safe_json(get("taverns", "select=*"))
     all_sales = safe_json(get("sales", "select=*"))
     try:
-        tokens = safe_json(get("tokens", "select=*"))
-        token_money = len(tokens)*199 if tokens else 0
+        tokens_list = safe_json(get("invite_tokens", "select=*"))
+        token_money = len(tokens_list)*199 if tokens_list else 0
     except:
         token_money = 0
+        tokens_list = []
     total_sales = sum(float(s.get("total",0) or 0) for s in all_sales) if all_sales else 0
-    total_profit = sum(float(s.get("profit",0) or 0) for s in all_sales) if all_sales and "profit" in all_sales[0] else total_sales*0.38
+    total_profit = total_sales*0.38
 
     c1,c2,c3,c4,c5 = st.columns(5)
     c1.metric("💰 Token Money", f"R{token_money}")
@@ -169,6 +170,41 @@ if role == "admin":
     c4.metric("🔴 Locked", len([t for t in all_t if not t.get("is_active")]))
     c5.metric("🛒 All Sales", f"R{total_sales:.2f}")
     st.metric("📈 All Profit", f"R{total_profit:.2f}")
+
+    # ===== 🎟️ TOKEN GENERATOR - FIXED TO USE invite_tokens =====
+    st.markdown("---")
+    st.markdown("#### 🎟️ TOKEN GENERATOR - Your R199 Money Maker")
+    st.info("How it works: Tavern pays you R199 > You generate Token here > Send Token to tavern on WhatsApp > Tavern enters Token when they Register.")
+    
+    with st.form("gen_token"):
+        t_name_for_token = st.text_input("Tavern Name who paid (e.g. KwaMama Tavern)")
+        t_phone_for_token = st.text_input("Tavern Phone who paid")
+        if st.form_submit_button("🎟️ GENERATE TOKEN - R199"):
+            new_code = ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
+            r = insert("invite_tokens", {"code": new_code, "tavern_name": t_name_for_token, "phone": t_phone_for_token, "amount": 199, "used": False})
+            if getattr(r, "status_code", 0) in [200,201]:
+                st.success(f"✅ TOKEN GENERATED: **{new_code}** for {t_name_for_token}")
+                st.code(new_code)
+                msg = urllib.parse.quote(f"Hi {t_name_for_token}, your TavernPro Token is: {new_code}. Enter it when you Register. Thank you for paying R199! - Admin")
+                st.markdown(f"[📲 Send Token on WhatsApp](https://wa.me/27{ADMIN_PHONE[1:]}?text={msg})")
+            else:
+                st.error(f"Failed to save token: {getattr(r,'text','')[:300]} - Check invite_tokens columns in Supabase")
+                st.code(new_code)
+                st.info("Copy this code manually and send it, even if save failed.")
+            st.rerun()
+    
+    st.markdown("#### 📋 All Generated Tokens")
+    all_tokens = safe_json(get("invite_tokens", "select=*&order=id.desc"))
+    if not all_tokens:
+        st.info("No tokens yet. Generate your first one above.")
+    else:
+        for tk in all_tokens:
+            c1,c2,c3 = st.columns([3,1,1])
+            c1.write(f"**{tk.get('code')}** - {tk.get('tavern_name','')} - {tk.get('phone','')} - R{tk.get('amount',199)}")
+            c2.write("✅ USED" if tk.get('used') else "🆕 NEW")
+            if c3.button("Delete Token", key=f"del_tok_{tk.get('id')}"):
+                delete("invite_tokens", f"id=eq.{tk.get('id')}"); st.rerun()
+    st.markdown("---")
 
     st.markdown("#### All Taverns - Lock / Unlock / Reset Owner Password")
     for t in all_t:
