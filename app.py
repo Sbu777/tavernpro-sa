@@ -46,7 +46,7 @@ if menu=="Register Tavern":
             if not toks: st.error(f"Token '{code}' NOT FOUND")
             elif toks[0].get("is_used"): st.error("Token already USED!")
             else:
-                if post("taverns", {"name": tname, "phone": phone, "owner": owner, "pin": pin, "token_code": code}):
+                if post("taverns", {"name": tname, "phone": phone, "owner": owner, "pin": pin, "token_code": code, "is_active": True}):
                     patch("invite_tokens", f"code=eq.{code}", {"is_used": True, "used_by": tname})
                     st.success(f"🎉 Welcome {tname}! Now Login with PIN {pin}")
                 else: st.error("Register failed - try again")
@@ -57,8 +57,9 @@ if menu=="Tavern Login":
     pin = st.text_input("PIN", type="password")
     if st.button("Login"):
         rows = get("taverns", f"select=*&phone=eq.{phone}&pin=eq.{pin}")
-        if rows: st.session_state.user=rows[0]; st.rerun()
-        else: st.error("Wrong phone / PIN")
+        if not rows: st.error("Wrong phone / PIN")
+        elif rows[0].get("is_active") == False: st.error("⛔ This tavern is BLOCKED. Contact Admin to unblock.")
+        else: st.session_state.user=rows[0]; st.rerun()
 
 if menu=="Admin Login":
     st.header("👑 Admin")
@@ -88,7 +89,22 @@ if menu=="Admin Login":
                 st.write(f"🟢 **{name}** | Total: R{t_total:.2f} | Sales: {len(t_sales)}")
         st.subheader("🏪 All Taverns")
         for tv in all_taverns:
-            st.write(f"🏪 {tv.get('name')} | {tv.get('phone')} | Owner: {tv.get('owner')}")
+            is_blocked = tv.get("is_active") == False
+            status = "⛔ BLOCKED" if is_blocked else "✅ Active"
+            col1, col2 = st.columns([3, 1])
+            with col1:
+                st.write(f"🏪 {tv.get('name')} | {tv.get('phone')} | Owner: {tv.get('owner')} | {status}")
+            with col2:
+                if is_blocked:
+                    if st.button("✅ Unblock", key=f"unblock_{tv.get('id')}"):
+                        if patch("taverns", f"id=eq.{tv.get('id')}", {"is_active": True}):
+                            st.success(f"{tv.get('name')} unblocked!"); st.rerun()
+                        else: st.error("Failed to unblock")
+                else:
+                    if st.button("🚫 Block", key=f"block_{tv.get('id')}"):
+                        if patch("taverns", f"id=eq.{tv.get('id')}", {"is_active": False}):
+                            st.success(f"{tv.get('name')} blocked!"); st.rerun()
+                        else: st.error("Failed to block")
         st.subheader("🎟️ Create Invite Token")
         nc = st.text_input("New Token Code", value="00002")
         nt = st.text_input("Tavern Name for Token")
