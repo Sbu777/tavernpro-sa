@@ -137,6 +137,8 @@ if "last_slip" not in st.session_state:
     st.session_state.last_slip = ""
 if "last_slip_owner" not in st.session_state:
     st.session_state.last_slip_owner = ""
+if "add_item_text" not in st.session_state:
+    st.session_state.add_item_text = ""
 
 if st.session_state.staff_user:
     menu = st.sidebar.selectbox("Menu", ["Staff Dashboard", "Logout"])
@@ -155,6 +157,7 @@ if menu == "Logout":
     st.session_state.basket_owner = []
     st.session_state.last_slip = ""
     st.session_state.last_slip_owner = ""
+    st.session_state.add_item_text = ""
     st.rerun()
 
 if menu == "Register Tavern":
@@ -323,10 +326,7 @@ if menu == "Staff Dashboard" and st.session_state.staff_user:
     k1.metric("My Sales Today", f"R{my_today_total:.2f}")
     k2.metric("My Sales Count Today", len(today_my))
     k3.metric("My Total Ever", f"R{my_total:.2f}")
-    max_today = my_today_total
-    if max_today <= 0:
-        max_today = 1
-    stars = rating_stars(my_today_total, max_today)
+    stars = rating_stars(my_today_total, my_today_total if my_today_total > 0 else 1)
     st.info("Your Rating Today: " + stars)
     st.subheader("My Sales List")
     for s in today_my:
@@ -455,57 +455,65 @@ if menu == "Dashboard" and st.session_state.user:
         st.write("Stock Left")
         st.bar_chart(df2.set_index("item")["qty"])
     tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs(["Stock", "Basket Till", "Sales", "Staff + Rating", "LIVE SCAN", "Payment", "Staff Accountability"])
+    # ===== TAB 1 - FILTER WHILE TYPING - YOUR REQUEST COO =====
     with tab1:
         st.subheader("Add Stock - One Item = One Code")
-        st.info("RULE: Search first. If item is already there, DON'T type again.")
-        search = st.text_input("🔍 Search Stock First - Type item name or barcode", key="stock_search").strip().lower()
-        if search:
-            filtered_stock = [x for x in my_stock if search in str(x.get("item") or "").lower() or search in str(x.get("barcode") or "").lower()]
+        st.info("Type 2-3 letters only, then TAP the item if you see it - don't type full name.")
+        item_typed = st.text_input("Item - Type 2-3 letters only", value=st.session_state.add_item_text, key="item_typing_box")
+        st.session_state.add_item_text = item_typed
+        show_add_form = False
+        final_item = ""
+        final_bc = ""
+        final_qty = 12
+        final_cost = 0.0
+        final_price = 0.0
+        if item_typed.strip() == "":
+            st.write("Start typing... e.g. type `co` for Coke, `cas` for Castle")
         else:
-            filtered_stock = my_stock
-        if search and filtered_stock:
-            st.warning(f"⚠️ Found {len(filtered_stock)} matching item(s) - Check below! Don't add again if it's already here.")
-        elif search and not filtered_stock:
-            st.success("✅ No match found - Safe to add as NEW item.")
-        existing_names = ["-- Add NEW Item --"] + sorted([str(x.get("item")) for x in my_stock])
-        pick = st.selectbox("Or Pick Existing Item (to avoid spelling mistake)", existing_names)
-        if pick != "-- Add NEW Item --":
-            st.error(f"⛔ STOP! '{pick}' already exists. Don't add again.")
-            for s in my_stock:
-                if str(s.get("item")) == pick:
-                    st.write(f"Existing: {s.get('item')} - Qty: {s.get('qty')} | Sell: R{s.get('price')} | Barcode: {s.get('barcode') or ''}")
-            item = pick
-            bc2 = ""
-            qty = 12
-            cost = 0.0
-            price = 0.0
-        else:
-            item = st.text_input("Item - e.g. Coke")
-            bc2 = st.text_input("Barcode - Scan with phone camera then paste here")
-            qty = st.number_input("Qty", min_value=1, value=12)
-            cost = st.number_input("Cost Price R - PER 1 ITEM, not for all", min_value=0.0, value=0.0)
-            price = st.number_input("Sell Price R - PER 1 ITEM", min_value=0.0, value=0.0)
-        if st.button("Add Stock"):
-            item_clean = str(item or "").strip().lower()
-            bc_clean = str(bc2 or "").strip()
-            dup_item = [x for x in my_stock if str(x.get("item") or "").strip().lower() == item_clean and item_clean != ""]
-            dup_bc = [x for x in my_stock if str(x.get("barcode") or "").strip() == bc_clean and bc_clean != ""]
-            if not item_clean:
-                st.error("Type Item Name!")
-            elif dup_item:
-                st.error("⚠️ Item already exists: " + str(dup_item[0].get("item")) + " with Barcode: " + str(dup_item[0].get("barcode") or "no code") + " — Don't add again!")
-            elif dup_bc:
-                st.error("⚠️ Barcode already exists for: " + str(dup_bc[0].get("item")) + " — One item = One code. Don't add again!")
+            matches = [x for x in my_stock if item_typed.strip().lower() in str(x.get("item") or "").lower() or item_typed.strip() in str(x.get("barcode") or "")]
+            if matches:
+                st.warning(f"⚠️ I found {len(matches)} - TAP one, don't type more!")
+                for m in matches:
+                    if st.button(f"👉 TAP: {m.get('item')} - Qty: {m.get('qty')} | R{m.get('price')} | Code: {m.get('barcode') or ''}", key=f"tap_{m.get('id')}"):
+                        st.error(f"⛔ STOP! '{m.get('item')}' already exists. Don't add again. It's already in stock.")
+                        st.session_state.add_item_text = str(m.get("item"))
+                        st.rerun()
+                st.write("If you still want to add a DIFFERENT item, keep typing to make it different, or clear this box.")
             else:
-                ok = post("stock", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "item": item, "qty": qty, "cost": cost, "price": price, "barcode": bc2})
-                if ok:
-                    st.success("Added!")
-                    st.rerun()
+                st.success(f"✅ '{item_typed}' is NEW - safe to continue, no duplicate.")
+                show_add_form = True
+                final_item = item_typed
+        if show_add_form:
+            final_bc = st.text_input("Barcode - Scan with phone camera then paste here")
+            final_qty = st.number_input("Qty", min_value=1, value=12)
+            final_cost = st.number_input("Cost Price R - PER 1 ITEM, not for all", min_value=0.0, value=0.0)
+            final_price = st.number_input("Sell Price R - PER 1 ITEM", min_value=0.0, value=0.0)
+            if st.button("Add Stock"):
+                item_clean = str(final_item or "").strip().lower()
+                bc_clean = str(final_bc or "").strip()
+                dup_item = [x for x in my_stock if str(x.get("item") or "").strip().lower() == item_clean]
+                dup_bc = [x for x in my_stock if str(x.get("barcode") or "").strip() == bc_clean and bc_clean != ""]
+                if not item_clean:
+                    st.error("Type Item Name!")
+                elif dup_item:
+                    st.error("⚠️ Already exists, don't add again!")
+                elif dup_bc:
+                    st.error("⚠️ Barcode already used for: " + str(dup_bc[0].get("item")))
                 else:
-                    st.error("Add failed - check Supabase")
+                    ok = post("stock", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "item": final_item, "qty": final_qty, "cost": final_cost, "price": final_price, "barcode": final_bc})
+                    if ok:
+                        st.session_state.add_item_text = ""
+                        st.success("Added!")
+                        st.rerun()
+                    else:
+                        st.error("Add failed - check Supabase")
+        # Clear button to start fresh typing
+        if st.button("🧹 Clear Typing Box"):
+            st.session_state.add_item_text = ""
+            st.rerun()
         st.divider()
-        st.subheader(f"Your Stock - Showing {len(filtered_stock)} items")
-        for s in filtered_stock:
+        st.subheader(f"Your Stock - {len(my_stock)} items")
+        for s in my_stock:
             c1, c2 = st.columns([4, 1])
             c1.write(str(s.get("item")) + " - Qty: " + str(s.get("qty")) + " | Sell: R" + str(s.get("price")) + " | Barcode: " + str(s.get("barcode") or ""))
             if c2.button("🗑️ Delete", key=f"delstock_{s.get('id')}"):
