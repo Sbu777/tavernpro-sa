@@ -6,7 +6,7 @@ import io
 import pandas as pd
 from datetime import date, datetime
 
-# SECURITY - ONLY FROM SECRETS, NO FALLBACK IN CODE
+# SECURITY - ONLY FROM SECRETS, NO KEY IN CODE
 URL = st.secrets["SUPABASE_URL"]
 KEY = st.secrets["SUPABASE_KEY"]
 ADMIN_PW = st.secrets["ADMIN_PASSWORD"]
@@ -338,7 +338,6 @@ if menu == "Staff Dashboard" and st.session_state.staff_user:
     t1, t2, t3 = st.tabs(["BASKET", "Single Sell", "LIVE SCAN"])
     with t1:
         st.subheader("Basket - Scan first, Pay once")
-        st.info("Scan all items, then Pay ONCE. Your name will be on every sale.")
         if ms:
             sel = st.selectbox("Pick Item", [x.get("item") for x in ms], key="b_sel")
             sq = st.number_input("Qty", min_value=1, value=1, key="b_qty")
@@ -458,12 +457,34 @@ if menu == "Dashboard" and st.session_state.user:
     tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs(["Stock", "Basket Till", "Sales", "Staff + Rating", "LIVE SCAN", "Payment", "Staff Accountability"])
     with tab1:
         st.subheader("Add Stock - One Item = One Code")
-        st.info("Rule: If Item Name OR Barcode already exists, it will be BLOCKED. Use phone camera to scan barcode, then paste.")
-        item = st.text_input("Item")
-        bc2 = st.text_input("Barcode - Scan with phone camera then paste here")
-        qty = st.number_input("Qty", min_value=1, value=12)
-        cost = st.number_input("Cost Price R", min_value=0.0, value=0.0)
-        price = st.number_input("Sell Price R", min_value=0.0, value=0.0)
+        st.info("RULE: Search first. If item is already there, DON'T type again.")
+        search = st.text_input("🔍 Search Stock First - Type item name or barcode", key="stock_search").strip().lower()
+        if search:
+            filtered_stock = [x for x in my_stock if search in str(x.get("item") or "").lower() or search in str(x.get("barcode") or "").lower()]
+        else:
+            filtered_stock = my_stock
+        if search and filtered_stock:
+            st.warning(f"⚠️ Found {len(filtered_stock)} matching item(s) - Check below! Don't add again if it's already here.")
+        elif search and not filtered_stock:
+            st.success("✅ No match found - Safe to add as NEW item.")
+        existing_names = ["-- Add NEW Item --"] + sorted([str(x.get("item")) for x in my_stock])
+        pick = st.selectbox("Or Pick Existing Item (to avoid spelling mistake)", existing_names)
+        if pick != "-- Add NEW Item --":
+            st.error(f"⛔ STOP! '{pick}' already exists. Don't add again.")
+            for s in my_stock:
+                if str(s.get("item")) == pick:
+                    st.write(f"Existing: {s.get('item')} - Qty: {s.get('qty')} | Sell: R{s.get('price')} | Barcode: {s.get('barcode') or ''}")
+            item = pick
+            bc2 = ""
+            qty = 12
+            cost = 0.0
+            price = 0.0
+        else:
+            item = st.text_input("Item - e.g. Coke")
+            bc2 = st.text_input("Barcode - Scan with phone camera then paste here")
+            qty = st.number_input("Qty", min_value=1, value=12)
+            cost = st.number_input("Cost Price R - PER 1 ITEM, not for all", min_value=0.0, value=0.0)
+            price = st.number_input("Sell Price R - PER 1 ITEM", min_value=0.0, value=0.0)
         if st.button("Add Stock"):
             item_clean = str(item or "").strip().lower()
             bc_clean = str(bc2 or "").strip()
@@ -472,7 +493,7 @@ if menu == "Dashboard" and st.session_state.user:
             if not item_clean:
                 st.error("Type Item Name!")
             elif dup_item:
-                st.error("⚠️ Item already exists: " + str(dup_item[0].get("item")) + " with Barcode: " + str(dup_item[0].get("barcode") or "no code") + " — Don't add again! Delete old one first if you want new code.")
+                st.error("⚠️ Item already exists: " + str(dup_item[0].get("item")) + " with Barcode: " + str(dup_item[0].get("barcode") or "no code") + " — Don't add again!")
             elif dup_bc:
                 st.error("⚠️ Barcode already exists for: " + str(dup_bc[0].get("item")) + " — One item = One code. Don't add again!")
             else:
@@ -483,8 +504,8 @@ if menu == "Dashboard" and st.session_state.user:
                 else:
                     st.error("Add failed - check Supabase")
         st.divider()
-        st.subheader("Your Stock - Tap Delete to remove wrong stock")
-        for s in my_stock:
+        st.subheader(f"Your Stock - Showing {len(filtered_stock)} items")
+        for s in filtered_stock:
             c1, c2 = st.columns([4, 1])
             c1.write(str(s.get("item")) + " - Qty: " + str(s.get("qty")) + " | Sell: R" + str(s.get("price")) + " | Barcode: " + str(s.get("barcode") or ""))
             if c2.button("🗑️ Delete", key=f"delstock_{s.get('id')}"):
