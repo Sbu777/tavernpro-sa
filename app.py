@@ -6,18 +6,14 @@ import io
 import pandas as pd
 from datetime import date, datetime
 
-try:
-    URL = st.secrets.get("SUPABASE_URL", "https://pjfxffjktlfuygexnpoj.supabase.co")
-    KEY = st.secrets.get("SUPABASE_KEY", "sb_publishable_rtt27KyRg4XbaoXGzj4EZA_S611-t2V")
-    ADMIN_PW = st.secrets.get("ADMIN_PASSWORD", "TavernPro@2026!Boss")
-except:
-    URL = "https://pjfxffjktlfuygexnpoj.supabase.co"
-    KEY = "sb_publishable_rtt27KyRg4XbaoXGzj4EZA_S611-t2V"
-    ADMIN_PW = "TavernPro@2026!Boss"
+# SECURITY - ONLY FROM SECRETS, NO FALLBACK IN CODE
+URL = st.secrets["SUPABASE_URL"]
+KEY = st.secrets["SUPABASE_KEY"]
+ADMIN_PW = st.secrets["ADMIN_PASSWORD"]
 
 H = {"apikey": KEY, "Authorization": f"Bearer {KEY}", "Content-Type": "application/json", "Prefer": "return=representation"}
 COPYRIGHT = "© 2026 TavernPro SA by Sbusiso Malambe."
-PAY_INFO = "Pay to: TavernPro SA | Capitec | Acc: 1436442859 | Ref: Your Phone | WhatsApp: 0761156354"
+PAY_INFO = "Pay to: TavernPro SA | WhatsApp: 0761156354 | Pay R199 to get Token."
 
 def hash_pin(p):
     return hashlib.sha256(str(p or "").strip().encode()).hexdigest()
@@ -100,7 +96,7 @@ def live_scanner(key):
     <button id="stop-KEY" style="background:#FF3D00;color:white;font-size:18px;padding:12px 20px;border:none;border-radius:10px;margin-left:10px">⏹️ STOP SCAN</button>
     <div id="reader-KEY" style="width:100%;max-width:400px;margin:10px auto;background:white"></div>
     <h2 id="result-KEY" style="color:#00FF00">Camera OFF - Press START</h2>
-    <p>After scan, COPY number and paste in box below.</p>
+    <p>Tip: If camera fails, use your phone Camera app to scan, COPY number and paste below.</p>
     </div>
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
     <script>
@@ -461,18 +457,40 @@ if menu == "Dashboard" and st.session_state.user:
         st.bar_chart(df2.set_index("item")["qty"])
     tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs(["Stock", "Basket Till", "Sales", "Staff + Rating", "LIVE SCAN", "Payment", "Staff Accountability"])
     with tab1:
+        st.subheader("Add Stock - One Item = One Code")
+        st.info("Rule: If Item Name OR Barcode already exists, it will be BLOCKED. Use phone camera to scan barcode, then paste.")
         item = st.text_input("Item")
-        bc2 = st.text_input("Barcode")
+        bc2 = st.text_input("Barcode - Scan with phone camera then paste here")
         qty = st.number_input("Qty", min_value=1, value=12)
         cost = st.number_input("Cost Price R", min_value=0.0, value=0.0)
         price = st.number_input("Sell Price R", min_value=0.0, value=0.0)
         if st.button("Add Stock"):
-            ok = post("stock", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "item": item, "qty": qty, "cost": cost, "price": price, "barcode": bc2})
-            if ok:
-                st.success("Added!")
-                st.rerun()
+            item_clean = str(item or "").strip().lower()
+            bc_clean = str(bc2 or "").strip()
+            dup_item = [x for x in my_stock if str(x.get("item") or "").strip().lower() == item_clean and item_clean != ""]
+            dup_bc = [x for x in my_stock if str(x.get("barcode") or "").strip() == bc_clean and bc_clean != ""]
+            if not item_clean:
+                st.error("Type Item Name!")
+            elif dup_item:
+                st.error("⚠️ Item already exists: " + str(dup_item[0].get("item")) + " with Barcode: " + str(dup_item[0].get("barcode") or "no code") + " — Don't add again! Delete old one first if you want new code.")
+            elif dup_bc:
+                st.error("⚠️ Barcode already exists for: " + str(dup_bc[0].get("item")) + " — One item = One code. Don't add again!")
+            else:
+                ok = post("stock", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "item": item, "qty": qty, "cost": cost, "price": price, "barcode": bc2})
+                if ok:
+                    st.success("Added!")
+                    st.rerun()
+                else:
+                    st.error("Add failed - check Supabase")
+        st.divider()
+        st.subheader("Your Stock - Tap Delete to remove wrong stock")
         for s in my_stock:
-            st.write(str(s.get("item")) + " - Qty: " + str(s.get("qty")) + " | Sell: R" + str(s.get("price")) + " | Barcode: " + str(s.get("barcode") or ""))
+            c1, c2 = st.columns([4, 1])
+            c1.write(str(s.get("item")) + " - Qty: " + str(s.get("qty")) + " | Sell: R" + str(s.get("price")) + " | Barcode: " + str(s.get("barcode") or ""))
+            if c2.button("🗑️ Delete", key=f"delstock_{s.get('id')}"):
+                dele("stock", f"id=eq.{s.get('id')}")
+                st.success("Deleted!")
+                st.rerun()
         buf = io.StringIO()
         w = csv.writer(buf)
         w.writerow(["Tavern", "Item", "Barcode", "Qty", "Cost", "Sell", "Value"])
@@ -568,7 +586,7 @@ if menu == "Dashboard" and st.session_state.user:
     with tab5:
         st.subheader("LIVE SCAN - Owner")
         live_scanner("owner")
-        bc = st.text_input("Scan here", key="obc")
+        bc = st.text_input("Scan here - Paste number from phone camera", key="obc")
         if bc:
             fnd = [x for x in my_stock if str(x.get("barcode") or "") == str(bc).strip()]
             if fnd:
