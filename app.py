@@ -6,7 +6,6 @@ import io
 import pandas as pd
 from datetime import date, datetime
 
-# SECURITY - ONLY FROM SECRETS, NO KEY IN CODE
 URL = st.secrets["SUPABASE_URL"]
 KEY = st.secrets["SUPABASE_KEY"]
 ADMIN_PW = st.secrets["ADMIN_PASSWORD"]
@@ -139,6 +138,8 @@ if "last_slip_owner" not in st.session_state:
     st.session_state.last_slip_owner = ""
 if "add_item_text" not in st.session_state:
     st.session_state.add_item_text = ""
+if "selected_topup_id" not in st.session_state:
+    st.session_state.selected_topup_id = None
 
 if st.session_state.staff_user:
     menu = st.sidebar.selectbox("Menu", ["Staff Dashboard", "Logout"])
@@ -158,6 +159,7 @@ if menu == "Logout":
     st.session_state.last_slip = ""
     st.session_state.last_slip_owner = ""
     st.session_state.add_item_text = ""
+    st.session_state.selected_topup_id = None
     st.rerun()
 
 if menu == "Register Tavern":
@@ -368,7 +370,8 @@ if menu == "Staff Dashboard" and st.session_state.staff_user:
                         for b in st.session_state.basket:
                             post("sales", {"tavern_id": tv.get("id"), "tavern_name": tv.get("name"), "item": b["item"], "qty": b["qty"], "total": b["total"], "sale_date": str(date.today()), "staff_name": su.get("name")})
                         for b in st.session_state.basket:
-                            patch("stock", f"id=eq.{b['id']}", {"qty": int(b["stock_qty"] or 0) - b["qty"]})
+                            new_qty = max(0, int(b["stock_qty"] or 0) - b["qty"])
+                            patch("stock", f"id=eq.{b['id']}", {"qty": new_qty})
                         slip = make_slip(tv.get("name"), su.get("name"), st.session_state.basket, btot, cash, ch)
                         st.session_state.last_slip = slip
                         st.success("Paid! Recorded as " + str(su.get("name")))
@@ -391,7 +394,8 @@ if menu == "Staff Dashboard" and st.session_state.staff_user:
                     st.error("Cash less!")
                 else:
                     post("sales", {"tavern_id": tv.get("id"), "tavern_name": tv.get("name"), "item": sel, "qty": sq, "total": tot, "sale_date": str(date.today()), "staff_name": su.get("name")})
-                    patch("stock", f"id=eq.{it.get('id')}", {"qty": int(it.get("qty") or 0) - sq})
+                    new_qty = max(0, int(it.get("qty") or 0) - sq)
+                    patch("stock", f"id=eq.{it.get('id')}", {"qty": new_qty})
                     slip = make_slip(tv.get("name"), su.get("name"), [{"item": sel, "qty": sq, "price": float(it.get("price") or 0), "total": tot}], tot, cash, change)
                     st.session_state.last_slip = slip
                     st.success("Recorded as " + str(su.get("name")))
@@ -434,7 +438,7 @@ if menu == "Dashboard" and st.session_state.user:
             mtd = mtd + float(s.get("total") or 0)
     sv = 0
     for s in my_stock:
-        sv = sv + float(s.get("price") or 0) * int(s.get("qty") or 0)
+        sv = sv + float(s.get("price") or 0) * max(0, int(s.get("qty") or 0))
     a, b, c = st.columns(3)
     a.metric("Today Sales", f"R{mtd:.2f}")
     b.metric("Total Sales", f"R{mt:.2f}")
@@ -455,68 +459,103 @@ if menu == "Dashboard" and st.session_state.user:
         st.write("Stock Left")
         st.bar_chart(df2.set_index("item")["qty"])
     tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs(["Stock", "Basket Till", "Sales", "Staff + Rating", "LIVE SCAN", "Payment", "Staff Accountability"])
-    # ===== TAB 1 - FILTER WHILE TYPING - YOUR REQUEST COO =====
+    # ===== TAB 1 - FILTER WHILE TYPING + ADD ON TOP =====
     with tab1:
-        st.subheader("Add Stock - One Item = One Code")
-        st.info("Type 2-3 letters only, then TAP the item if you see it - don't type full name.")
+        st.subheader("Add Stock - Type, TAP, Add On Top")
+        st.info("Type 2-3 letters, TAP item, then type how many you bought - it ADDS on top of old stock. No duplicate.")
         item_typed = st.text_input("Item - Type 2-3 letters only", value=st.session_state.add_item_text, key="item_typing_box")
         st.session_state.add_item_text = item_typed
-        show_add_form = False
-        final_item = ""
-        final_bc = ""
-        final_qty = 12
-        final_cost = 0.0
-        final_price = 0.0
-        if item_typed.strip() == "":
-            st.write("Start typing... e.g. type `co` for Coke, `cas` for Castle")
+
+        # If user tapped an existing item before, show TOP-UP form
+        topup_item = None
+        if st.session_state.selected_topup_id:
+            for x in my_stock:
+                if str(x.get("id")) == str(st.session_state.selected_topup_id):
+                    topup_item = x
+                    break
+
+        if topup_item:
+            st.success(f"✅ You picked: {topup_item.get('item')} - Old Qty: {topup_item.get('qty')} | Sell: R{topup_item.get('price')} | Code: {topup_item.get('barcode') or ''}")
+            st.write(f"**ADDITION: {topup_item.get('qty')} + New Qty = New Total**")
+            add_qty = st.number_input("How many did you buy now? (to ADD ON TOP)", min_value=1, value=12, key="topup_qty")
+            new_cost = st.number_input("New Cost Price R - PER 1 ITEM (optional, leave to keep old)", min_value=0.0, value=float(topup_item.get("cost") or 0), key="topup_cost")
+            new_price = st.number_input("New Sell Price R - PER 1 ITEM (optional, leave to keep old)", min_value=0.0, value=float(topup_item.get("price") or 0), key="topup_price")
+            st.info(f"Preview: {topup_item.get('qty')} + {add_qty} = **{int(topup_item.get('qty') or 0) + add_qty}**")
+            c_top1, c_top2 = st.columns(2)
+            if c_top1.button("➕ ADD ON TOP - Save", type="primary"):
+                old_qty = int(topup_item.get("qty") or 0)
+                # Fix negative: if old was -2, treat as 0 then add
+                if old_qty < 0:
+                    old_qty = 0
+                new_total_qty = old_qty + add_qty
+                ok = patch("stock", f"id=eq.{topup_item.get('id')}", {"qty": new_total_qty, "cost": new_cost, "price": new_price})
+                if ok:
+                    st.session_state.add_item_text = ""
+                    st.session_state.selected_topup_id = None
+                    st.success(f"Done! {topup_item.get('item')}: {old_qty} + {add_qty} = {new_total_qty} in stock now!")
+                    st.rerun()
+                else:
+                    st.error("Save failed")
+            if c_top2.button("❌ Cancel Top-Up"):
+                st.session_state.selected_topup_id = None
+                st.session_state.add_item_text = ""
+                st.rerun()
+
+        elif item_typed.strip() == "":
+            st.write("Start typing... e.g. type `swi` for Switch, `co` for Coke")
         else:
             matches = [x for x in my_stock if item_typed.strip().lower() in str(x.get("item") or "").lower() or item_typed.strip() in str(x.get("barcode") or "")]
             if matches:
-                st.warning(f"⚠️ I found {len(matches)} - TAP one, don't type more!")
+                st.warning(f"⚠️ I found {len(matches)} - TAP one to ADD ON TOP, don't type more!")
                 for m in matches:
-                    if st.button(f"👉 TAP: {m.get('item')} - Qty: {m.get('qty')} | R{m.get('price')} | Code: {m.get('barcode') or ''}", key=f"tap_{m.get('id')}"):
-                        st.error(f"⛔ STOP! '{m.get('item')}' already exists. Don't add again. It's already in stock.")
+                    if st.button(f"👉 TAP TO ADD ON TOP: {m.get('item')} - Old Qty: {m.get('qty')} | R{m.get('price')} | Code: {m.get('barcode') or ''}", key=f"tap_{m.get('id')}"):
+                        st.session_state.selected_topup_id = str(m.get("id"))
                         st.session_state.add_item_text = str(m.get("item"))
                         st.rerun()
-                st.write("If you still want to add a DIFFERENT item, keep typing to make it different, or clear this box.")
+                st.write("If you want a DIFFERENT item, keep typing to make it different, or clear box.")
             else:
-                st.success(f"✅ '{item_typed}' is NEW - safe to continue, no duplicate.")
-                show_add_form = True
+                st.success(f"✅ '{item_typed}' is NEW - safe to add as new item.")
                 final_item = item_typed
-        if show_add_form:
-            final_bc = st.text_input("Barcode - Scan with phone camera then paste here")
-            final_qty = st.number_input("Qty", min_value=1, value=12)
-            final_cost = st.number_input("Cost Price R - PER 1 ITEM, not for all", min_value=0.0, value=0.0)
-            final_price = st.number_input("Sell Price R - PER 1 ITEM", min_value=0.0, value=0.0)
-            if st.button("Add Stock"):
-                item_clean = str(final_item or "").strip().lower()
-                bc_clean = str(final_bc or "").strip()
-                dup_item = [x for x in my_stock if str(x.get("item") or "").strip().lower() == item_clean]
-                dup_bc = [x for x in my_stock if str(x.get("barcode") or "").strip() == bc_clean and bc_clean != ""]
-                if not item_clean:
-                    st.error("Type Item Name!")
-                elif dup_item:
-                    st.error("⚠️ Already exists, don't add again!")
-                elif dup_bc:
-                    st.error("⚠️ Barcode already used for: " + str(dup_bc[0].get("item")))
-                else:
-                    ok = post("stock", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "item": final_item, "qty": final_qty, "cost": final_cost, "price": final_price, "barcode": final_bc})
-                    if ok:
-                        st.session_state.add_item_text = ""
-                        st.success("Added!")
-                        st.rerun()
+                final_bc = st.text_input("Barcode - Scan with phone camera then paste here")
+                final_qty = st.number_input("Qty - How many did you buy?", min_value=1, value=12)
+                final_cost = st.number_input("Cost Price R - PER 1 ITEM, not for all", min_value=0.0, value=0.0)
+                final_price = st.number_input("Sell Price R - PER 1 ITEM", min_value=0.0, value=0.0)
+                if st.button("Add NEW Stock"):
+                    item_clean = str(final_item or "").strip().lower()
+                    bc_clean = str(final_bc or "").strip()
+                    dup_item = [x for x in my_stock if str(x.get("item") or "").strip().lower() == item_clean]
+                    dup_bc = [x for x in my_stock if str(x.get("barcode") or "").strip() == bc_clean and bc_clean != ""]
+                    if not item_clean:
+                        st.error("Type Item Name!")
+                    elif dup_item:
+                        st.error("Already exists - TAP it above to Add On Top instead!")
+                    elif dup_bc:
+                        st.error("⚠️ Barcode already used for: " + str(dup_bc[0].get("item")) + " - TAP that item to Add On Top!")
                     else:
-                        st.error("Add failed - check Supabase")
-        # Clear button to start fresh typing
+                        ok = post("stock", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "item": final_item, "qty": final_qty, "cost": final_cost, "price": final_price, "barcode": final_bc})
+                        if ok:
+                            st.session_state.add_item_text = ""
+                            st.success("Added NEW!")
+                            st.rerun()
+                        else:
+                            st.error("Add failed - check Supabase")
         if st.button("🧹 Clear Typing Box"):
             st.session_state.add_item_text = ""
+            st.session_state.selected_topup_id = None
             st.rerun()
         st.divider()
         st.subheader(f"Your Stock - {len(my_stock)} items")
         for s in my_stock:
-            c1, c2 = st.columns([4, 1])
+            c1, c2, c3 = st.columns([3, 1, 1])
+            qty_show = int(s.get("qty") or 0)
+            if qty_show < 0:
+                qty_show = 0
             c1.write(str(s.get("item")) + " - Qty: " + str(s.get("qty")) + " | Sell: R" + str(s.get("price")) + " | Barcode: " + str(s.get("barcode") or ""))
-            if c2.button("🗑️ Delete", key=f"delstock_{s.get('id')}"):
+            if c2.button("➕ Top Up", key=f"topup_list_{s.get('id')}"):
+                st.session_state.selected_topup_id = str(s.get("id"))
+                st.session_state.add_item_text = str(s.get("item"))
+                st.rerun()
+            if c3.button("🗑️ Delete", key=f"delstock_{s.get('id')}"):
                 dele("stock", f"id=eq.{s.get('id')}")
                 st.success("Deleted!")
                 st.rerun()
@@ -524,7 +563,7 @@ if menu == "Dashboard" and st.session_state.user:
         w = csv.writer(buf)
         w.writerow(["Tavern", "Item", "Barcode", "Qty", "Cost", "Sell", "Value"])
         for s in my_stock:
-            val = float(s.get("price") or 0) * int(s.get("qty") or 0)
+            val = float(s.get("price") or 0) * max(0, int(s.get("qty") or 0))
             w.writerow([u.get("name"), s.get("item"), s.get("barcode") or "", s.get("qty"), s.get("cost"), s.get("price"), val])
         st.download_button("Download Stock CSV", data=buf.getvalue(), file_name="stock.csv", mime="text/csv")
     with tab2:
@@ -561,7 +600,7 @@ if menu == "Dashboard" and st.session_state.user:
                         for b in st.session_state.basket_owner:
                             post("sales", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "item": b["item"], "qty": b["qty"], "total": b["total"], "sale_date": str(date.today()), "staff_name": owner_name})
                         for b in st.session_state.basket_owner:
-                            patch("stock", f"id=eq.{b['id']}", {"qty": int(b["stock_qty"] or 0) - b["qty"]})
+                            patch("stock", f"id=eq.{b['id']}", {"qty": max(0, int(b["stock_qty"] or 0) - b["qty"]})
                         slip = make_slip(u.get("name"), u.get("owner"), st.session_state.basket_owner, btot, cash, ch)
                         st.session_state.last_slip_owner = slip
                         st.success("Paid!")
@@ -626,7 +665,7 @@ if menu == "Dashboard" and st.session_state.user:
                     tot = float(f.get("price") or 0) * q2
                     owner_name = str(u.get("owner")) + " (Owner)"
                     post("sales", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "item": f.get("item"), "qty": q2, "total": tot, "sale_date": str(date.today()), "staff_name": owner_name})
-                    patch("stock", f"id=eq.{f.get('id')}", {"qty": int(f.get("qty") or 0) - q2})
+                    patch("stock", f"id=eq.{f.get('id')}", {"qty": max(0, int(f.get("qty") or 0) - q2)})
                     st.success("Sale recorded!")
                     st.rerun()
             else:
