@@ -5,6 +5,7 @@ import csv
 import io
 import pandas as pd
 from datetime import date, datetime
+import streamlit.components.v1 as components
 
 URL = st.secrets["SUPABASE_URL"]
 KEY = st.secrets["SUPABASE_KEY"]
@@ -72,6 +73,29 @@ def make_slip(tavern, staff, items, total, cash, change):
     lines.append("=" * 32)
     lines.append("Thank you! Come again!")
     return "\n".join(lines)
+
+# ===== PRINT SLIP - RECOMMENDED WAY =====
+def print_slip_button(slip_text, key="print1"):
+    if not slip_text:
+        return
+    safe = str(slip_text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>")
+    html = f"""
+    <div style="text-align:center;font-family:Arial">
+    <button onclick="printSlip_{key}()" style="background:#00C853;color:white;font-size:20px;padding:14px 28px;border:none;border-radius:12px;cursor:pointer;width:100%">🖨️ PRINT SLIP NOW</button>
+    <p style="font-size:13px;color:#555">Press PRINT -> Choose Printer / Bluetooth Thermal Printer / Save as PDF</p>
+    <div id="slip-{key}" style="font-family:monospace;font-size:16px;white-space:pre-wrap;border:2px dashed black;padding:15px;margin-top:10px;text-align:left;background:white;color:black">{safe}</div>
+    </div>
+    <script>
+    function printSlip_{key}() {{
+        var content = document.getElementById('slip-{key}').innerHTML;
+        var w = window.open('', '_blank', 'width=400,height=600');
+        w.document.write('<html><head><title>Slip</title><style>body{{font-family:monospace;font-size:18px;padding:15px}} @media print{{body{{margin:0}}}} </style></head><body>' + content + '<br><br><button onclick="window.print()">PRINT</button></body></html>');
+        w.document.close();
+        setTimeout(function(){{ w.print(); }}, 500);
+    }}
+    </script>
+    """
+    components.html(html, height=380)
 
 def rating_stars(total, max_total):
     if max_total <= 0:
@@ -334,8 +358,9 @@ if menu == "Staff Dashboard" and st.session_state.staff_user:
     for s in today_my:
         st.write(str(s.get("item")) + " x" + str(s.get("qty")) + " = R" + str(s.get("total")) + " - by " + str(s.get("staff_name") or su.get("name")))
     if st.session_state.last_slip:
-        st.subheader("LAST SLIP")
+        st.subheader("🧾 LAST SLIP - PRINT IT")
         st.code(st.session_state.last_slip)
+        print_slip_button(st.session_state.last_slip, key="staff1")
         st.download_button("Download Slip", data=st.session_state.last_slip, file_name="slip.txt", mime="text/plain")
     t1, t2, t3 = st.tabs(["BASKET", "Single Sell", "LIVE SCAN"])
     with t1:
@@ -444,8 +469,9 @@ if menu == "Dashboard" and st.session_state.user:
     b.metric("Total Sales", f"R{mt:.2f}")
     c.metric("Stock Value", f"R{sv:.2f}")
     if st.session_state.last_slip_owner:
-        st.subheader("LAST SLIP")
+        st.subheader("🧾 LAST SLIP - PRINT IT")
         st.code(st.session_state.last_slip_owner)
+        print_slip_button(st.session_state.last_slip_owner, key="owner1")
     if my_sales:
         df = pd.DataFrame(my_sales)
         st.write("Sales per Item")
