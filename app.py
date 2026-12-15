@@ -55,9 +55,7 @@ def dele(t, q):
     except:
         return False
 
-# ===== VAT HELPERS - Prices are VAT INCLUSIVE in SA =====
 def vat_breakdown(total_incl):
-    # total includes VAT, so ex-VAT = total / 1.15, VAT = total - ex
     ex = total_incl / 1.15
     vat = total_incl - ex
     return ex, vat
@@ -73,8 +71,7 @@ def make_slip(tavern, staff, items, total, cash, change):
     lines.append("Served by: " + str(staff))
     lines.append("-" * 32)
     for b in items:
-        txt = str(b["item"]) + " x" + str(b["qty"]) + " = R" + str(round(b["total"], 2))
-        lines.append(txt)
+        lines.append(str(b["item"]) + " x" + str(b["qty"]) + " = R" + str(round(b["total"], 2)))
     lines.append("-" * 32)
     lines.append(f"SUBTOTAL (ex VAT): R{ex:.2f}")
     lines.append(f"VAT 15%: R{vat:.2f}")
@@ -108,32 +105,30 @@ def print_slip_button(slip_text, key="print1"):
     components.html(html, height=380)
 
 def print_day_report_button(tavern_name, sales_today, stock_list, total_today, key="dayrep"):
-    # Build printable HTML for TODAY report - Sales + Stock
     rows_html = ""
     for s in sales_today:
-        rows_html += f"<tr><td style='border:1px solid #000;padding:6px'>{s.get('sale_date')}</td><td style='border:1px solid #000;padding:6px'>{s.get('item')}</td><td style='border:1px solid #000;padding:6px'>{s.get('qty')}</td><td style='border:1px solid #000;padding:6px'>R{float(s.get('total') or 0):.2f}</td><td style='border:1px solid #000;padding:6px'>{s.get('staff_name') or ''}</td></tr>"
+        rows_html += f"<tr><td style='border:1px solid #000;padding:6px;color:black'> {s.get('sale_date')}</td><td style='border:1px solid #000;padding:6px;color:black'>{s.get('item')}</td><td style='border:1px solid #000;padding:6px;color:black'>{s.get('qty')}</td><td style='border:1px solid #000;padding:6px;color:black'>R{float(s.get('total') or 0):.2f}</td><td style='border:1px solid #000;padding:6px;color:black'>{s.get('staff_name') or ''}</td></tr>"
     stock_html = ""
     for s in stock_list:
         val = float(s.get("price") or 0) * max(0, int(s.get("qty") or 0))
-        stock_html += f"<tr><td style='border:1px solid #000;padding:6px'>{s.get('item')}</td><td style='border:1px solid #000;padding:6px'>{s.get('qty')}</td><td style='border:1px solid #000;padding:6px'>R{float(s.get('price') or 0):.2f}</td><td style='border:1px solid #000;padding:6px'>R{val:.2f}</td></tr>"
+        stock_html += f"<tr><td style='border:1px solid #000;padding:6px;color:black'>{s.get('item')}</td><td style='border:1px solid #000;padding:6px;color:black'>{s.get('qty')}</td><td style='border:1px solid #000;padding:6px;color:black'>R{float(s.get('price') or 0):.2f}</td><td style='border:1px solid #000;padding:6px;color:black'>R{val:.2f}</td></tr>"
     ex, vat = vat_breakdown(total_today)
     html_content = f"""
     <div style="font-family:Arial;color:black;background:white;padding:15px">
     <h2 style="text-align:center;color:black">🍺 {tavern_name} - DAILY REPORT</h2>
     <p style="text-align:center;color:black">Date: {date.today().strftime('%d/%m/%Y')} | Printed: {datetime.now().strftime('%d/%m/%Y %H:%M')} | TavernPro SA</p>
     <h3 style="color:black">🧾 SALES TODAY</h3>
-    <table style="width:100%;border-collapse:collapse;color:black"><tr><th style="border:1px solid #000;padding:6px;background:#eee">Date</th><th style="border:1px solid #000;padding:6px;background:#eee">Item</th><th style="border:1px solid #000;padding:6px;background:#eee">Qty</th><th style="border:1px solid #000;padding:6px;background:#eee">Total</th><th style="border:1px solid #000;padding:6px;background:#eee">Staff</th></tr>{rows_html}</table>
+    <table style="width:100%;border-collapse:collapse;color:black"><tr><th style="border:1px solid #000;padding:6px;background:#eee;color:black">Date</th><th style="border:1px solid #000;padding:6px;background:#eee;color:black">Item</th><th style="border:1px solid #000;padding:6px;background:#eee;color:black">Qty</th><th style="border:1px solid #000;padding:6px;background:#eee;color:black">Total</th><th style="border:1px solid #000;padding:6px;background:#eee;color:black">Staff</th></tr>{rows_html}</table>
     <p style="color:black"><b>TOTAL SALES TODAY (incl VAT): R{total_today:.2f}</b><br>Subtotal ex VAT: R{ex:.2f} | VAT 15%: R{vat:.2f}</p>
     <h3 style="color:black">📦 STOCK LEFT</h3>
-    <table style="width:100%;border-collapse:collapse;color:black"><tr><th style="border:1px solid #000;padding:6px;background:#eee">Item</th><th style="border:1px solid #000;padding:6px;background:#eee">Qty Left</th><th style="border:1px solid #000;padding:6px;background:#eee">Sell Price</th><th style="border:1px solid #000;padding:6px;background:#eee">Value</th></tr>{stock_html}</table>
+    <table style="width:100%;border-collapse:collapse;color:black"><tr><th style="border:1px solid #000;padding:6px;background:#eee;color:black">Item</th><th style="border:1px solid #000;padding:6px;background:#eee;color:black">Qty Left</th><th style="border:1px solid #000;padding:6px;background:#eee;color:black">Sell Price</th><th style="border:1px solid #000;padding:6px;background:#eee;color:black">Value</th></tr>{stock_html}</table>
     <p style="text-align:center;color:black">--- End of Report ---<br>© 2026 TavernPro SA by Sbusiso Malambe</p>
     </div>
     """
-    safe = html_content.replace("'", "\\'")
     btn_html = f"""
     <div style="text-align:center">
     <button onclick="printDay_{key}()" style="background:#FF6D00;color:white;font-size:20px;font-weight:800;padding:16px 24px;border:none;border-radius:14px;cursor:pointer;width:100%">🖨️ PRINT TODAY'S REPORT - SALES + STOCK - PDF</button>
-    <p style="color:#333;font-size:13px">Press PRINT -> Save as PDF / Print</p>
+    <p style="color:#E0E0E0;font-size:13px">Press PRINT -> Save as PDF / Print</p>
     <div id="dayrep-{key}" style="display:none">{html_content}</div>
     </div>
     <script>
@@ -152,7 +147,7 @@ def print_invoice_button(invoice_text_html, key="inv1"):
     html = f"""
     <div style="text-align:center">
     <button onclick="printInv_{key}()" style="background:#00C853;color:white;font-size:20px;font-weight:800;padding:16px 24px;border:none;border-radius:14px;cursor:pointer;width:100%">🖨️ PRINT INVOICE - PDF</button>
-    <p style="color:#333;font-size:13px">Press PRINT -> Save as PDF / Print</p>
+    <p style="color:#E0E0E0;font-size:13px">Press PRINT -> Save as PDF / Print</p>
     <div id="inv-{key}" style="display:none">{invoice_text_html}</div>
     </div>
     <script>
@@ -212,34 +207,34 @@ def live_scanner(key):
     html = html.replace("KEY", key)
     st.markdown(html, unsafe_allow_html=True)
 
-# ===== FIXED THEME - FORCE DARK TEXT ON WHITE CARDS =====
+# ===== FIXED THEME - NO GLOBAL WHITE TEXT BUG =====
 st.set_page_config(page_title="TavernPro SA", page_icon="🍺", layout="wide")
 
 st.markdown("""
 <style>
-/* Force light theme for content - FIXES invisible white text */
-.stApp { background: #1A120B !important; }
+/* Background only - DO NOT colour all divs */
+.stApp { background-color: #1A120B !important; }
 .main .block-container { padding-top: 10px; max-width: 1100px; }
-header[data-testid="stHeader"] { background: #1A120B !important; }
+header[data-testid="stHeader"] { background-color: #1A120B !important; }
 
-/* Headings - gold on dark */
-h1 { color: #FFB300 !important; }
-h2 { color: #FFB300 !important; }
+/* Headings ONLY - gold */
+h1, h2 { color: #FFB300 !important; }
 h3 { color: #FFD54F !important; }
-p, span, label, div { color: #FFF8E1; }
+/* Normal text on dark background - light, but NOT inside white cards */
 .stMarkdown p { color: #FFF8E1 !important; }
+.stMarkdown li { color: #FFF8E1 !important; }
 
-/* FIX: Streamlit alerts - force BLACK text on light bg */
-div[data-testid="stAlert"] { background: #FFF3E0 !important; border-radius: 14px !important; }
-div[data-testid="stAlert"] * { color: #111111 !important; font-weight: 600 !important; font-size: 16px !important; }
-div[data-testid="stSuccess"] { background: #E8F5E9 !important; }
-div[data-testid="stSuccess"] * { color: #111111 !important; }
-div[data-testid="stError"] { background: #FFEBEE !important; }
-div[data-testid="stError"] * { color: #111111 !important; }
-div[data-testid="stWarning"] { background: #FFF8E1 !important; }
-div[data-testid="stWarning"] * { color: #111111 !important; }
-div[data-testid="stInfo"] { background: #E3F2FD !important; }
-div[data-testid="stInfo"] * { color: #111111 !important; }
+/* FIXED: Alerts - BLACK text on light bg, with !important on children */
+div[data-testid="stAlert"] { background-color: #FFF3E0 !important; border-radius: 14px !important; }
+div[data-testid="stAlert"] p, div[data-testid="stAlert"] span, div[data-testid="stAlert"] div { color: #111111 !important; font-weight: 600 !important; }
+div[data-testid="stSuccess"] { background-color: #E8F5E9 !important; }
+div[data-testid="stSuccess"] p, div[data-testid="stSuccess"] span { color: #111111 !important; }
+div[data-testid="stError"] { background-color: #FFEBEE !important; }
+div[data-testid="stError"] p, div[data-testid="stError"] span { color: #111111 !important; }
+div[data-testid="stWarning"] { background-color: #FFF8E1 !important; }
+div[data-testid="stWarning"] p, div[data-testid="stWarning"] span { color: #111111 !important; }
+div[data-testid="stInfo"] { background-color: #E3F2FD !important; }
+div[data-testid="stInfo"] p, div[data-testid="stInfo"] span { color: #111111 !important; }
 
 /* Buttons - BIG */
 .stButton > button {
@@ -258,32 +253,46 @@ div[data-testid="stButton"] > button[kind="primary"] {
     background: linear-gradient(135deg, #00C853, #00A843) !important;
     box-shadow: 0 4px 0 #00692E !important;
 }
+/* Button text - always white */
+.stButton > button p, .stButton > button span { color: white !important; }
 
-/* Inputs - white bg, BLACK text - FIXED */
+/* Inputs - LOGIN TAB FIX: White bg, BLACK text */
 .stTextInput input, .stNumberInput input {
-    background: white !important; color: #111111 !important;
+    background-color: white !important; color: #111111 !important;
     font-size: 18px !important; border-radius: 12px !important; min-height: 52px !important;
+    -webkit-text-fill-color: #111111 !important;
 }
-.stTextInput label, .stNumberInput label, .stSelectbox label { color: #FFD54F !important; font-weight: 800 !important; font-size: 16px !important; }
-div[data-baseweb="select"] { background: white !important; }
+.stTextInput label, .stNumberInput label, .stSelectbox label, .stDateInput label { color: #FFD54F !important; font-weight: 800 !important; font-size: 16px !important; }
+div[data-baseweb="select"] { background-color: white !important; }
 div[data-baseweb="select"] * { color: #111111 !important; }
+div[data-baseweb="select"] input { color: #111111 !important; -webkit-text-fill-color: #111111 !important; }
+/* Dropdown menu - white, black text */
+div[data-baseweb="popover"] { background-color: white !important; }
+div[data-baseweb="popover"] * { color: #111111 !important; }
+div[data-baseweb="menu"] { background-color: white !important; }
+div[data-baseweb="option"] { background-color: white !important; color: #111111 !important; }
 
 /* Tabs */
 .stTabs [data-baseweb="tab"] { font-size: 17px !important; font-weight: 800 !important; color: #FFD54F !important; padding: 12px 14px !important; }
 .stTabs [aria-selected="true"] { background: #FF8F00 !important; color: white !important; border-radius: 12px 12px 0 0 !important; }
-
-/* Metric fix - white card, black text */
-div[data-testid="stMetric"] { background: white !important; border-radius: 16px !important; padding: 14px !important; }
-div[data-testid="stMetricLabel"] * { color: #666666 !important; }
-div[data-testid="stMetricValue"] * { color: #111111 !important; }
+.stTabs [aria-selected="true"] span { color: white !important; }
 
 /* Sidebar */
-section[data-testid="stSidebar"] { background: #0D0906 !important; }
-section[data-testid="stSidebar"] * { color: #FFD54F !important; }
-/* Code block - black on white for slips */
-code { color: #111111 !important; background: white !important; }
-pre { background: white !important; }
-pre * { color: #111111 !important; }
+section[data-testid="stSidebar"] { background-color: #0D0906 !important; }
+section[data-testid="stSidebar"] label { color: #FFD54F !important; }
+/* Sidebar select - white */
+section[data-testid="stSidebar"] div[data-baseweb="select"] { background-color: white !important; }
+section[data-testid="stSidebar"] div[data-baseweb="select"] * { color: #111111 !important; }
+
+/* Checkbox */
+.stCheckbox label span { color: #FFF8E1 !important; }
+
+/* Code block - black on white */
+pre { background-color: white !important; }
+pre code, pre span { color: #111111 !important; }
+
+/* Charts - keep visible */
+canvas { background-color: white !important; border-radius: 12px !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -299,30 +308,36 @@ st.markdown("""
   </div>
 </div>
 """, unsafe_allow_html=True)
-st.markdown(f"<p style='text-align:center;color:#BCAAA4;font-size:12px'>{COPYRIGHT} | WhatsApp: 0761156354</p>", unsafe_allow_html=True)
+st.markdown(f"<p style='text-align:center;color:#BCAAA4 !important;font-size:12px'>{COPYRIGHT} | WhatsApp: 0761156354</p>", unsafe_allow_html=True)
 
 def kpi_card(label, value, color="#FF8F00", sub=""):
+    # FIXED: All text inside white card is forced BLACK with inline style + span
     st.markdown(f"""
-    <div style="background:white;border-radius:18px;padding:16px 14px;border-top:6px solid {color};box-shadow:0 4px 14px rgba(0,0,0,0.35);text-align:center">
-      <div style="color:#777777 !important;font-size:13px;font-weight:800;letter-spacing:1px">{label}</div>
-      <div style="color:#111111 !important;font-size:32px;font-weight:900;line-height:1.1;margin:6px 0">{value}</div>
+    <div style="background-color:#FFFFFF !important;border-radius:18px;padding:16px 14px;border-top:6px solid {color};box-shadow:0 4px 14px rgba(0,0,0,0.35);text-align:center">
+      <div style="color:#666666 !important;font-size:13px;font-weight:800;letter-spacing:1px">{label}</div>
+      <div style="color:#000000 !important;font-size:34px;font-weight:900;line-height:1.1;margin:6px 0">{value}</div>
       <div style="color:#888888 !important;font-size:12px">{sub}</div>
     </div>
     """, unsafe_allow_html=True)
 
 def big_total_box(label, value, bg="#00C853"):
     st.markdown(f"""
-    <div style="background:{bg};border-radius:16px;padding:16px;text-align:center;box-shadow:0 4px 0 rgba(0,0,0,0.25)">
-      <div style="color:white !important;font-size:14px;font-weight:800;letter-spacing:1px">{label}</div>
-      <div style="color:white !important;font-size:36px;font-weight:900">{value}</div>
+    <div style="background-color:{bg};border-radius:16px;padding:16px;text-align:center;box-shadow:0 4px 0 rgba(0,0,0,0.25)">
+      <div style="color:#FFFFFF !important;font-size:14px;font-weight:800;letter-spacing:1px">{label}</div>
+      <div style="color:#FFFFFF !important;font-size:36px;font-weight:900">{value}</div>
     </div>
     """, unsafe_allow_html=True)
 
 def alert_box(text, bg="#FFF3E0", border="#FF8F00"):
-    st.markdown(f"<div style='background:{bg};border-left:6px solid {border};border-radius:12px;padding:14px;color:#111111 !important;font-size:16px;font-weight:700'>{text}</div>", unsafe_allow_html=True)
+    # FIXED: text is BLACK, not yellow
+    st.markdown(f"<div style='background-color:{bg} !important;border-left:6px solid {border};border-radius:12px;padding:14px;color:#000000 !important;font-size:16px;font-weight:700'><span style='color:#000000 !important'>{text}</span></div>", unsafe_allow_html=True)
 
 def white_card(text):
-    st.markdown(f"<div style='background:white;border-radius:12px;padding:12px;margin:6px 0;color:#111111 !important'><span style='color:#111111 !important'>{text}</span></div>", unsafe_allow_html=True)
+    # FIXED: text is BLACK inside white card
+    st.markdown(f"<div style='background-color:#FFFFFF !important;border-radius:12px;padding:12px;margin:6px 0;color:#000000 !important'><span style='color:#000000 !important'>{text}</span></div>", unsafe_allow_html=True)
+
+def dark_text(text):
+    st.markdown(f"<p style='color:#FFF8E1 !important'>{text}</p>", unsafe_allow_html=True)
 
 if "user" not in st.session_state:
     st.session_state.user = None
@@ -370,10 +385,10 @@ if menu == "Logout":
     st.rerun()
 
 if menu == "Register Tavern":
-    st.markdown("<h2>📝 Register Your Tavern</h2>", unsafe_allow_html=True)
-    st.warning("STEP 1 - PAY FIRST: Pay R199 to get Token.")
-    st.info(PAY_INFO)
-    st.subheader("STEP 2 - Register After Payment")
+    st.markdown("<h2 style='color:#FFB300'>📝 Register Your Tavern</h2>", unsafe_allow_html=True)
+    alert_box("STEP 1 - PAY FIRST: Pay R199 to get Token.", bg="#FFF176", border="#FF6D00")
+    alert_box(PAY_INFO, bg="#E3F2FD", border="#00BCD4")
+    dark_text("STEP 2 - Register After Payment")
     code = st.text_input("Invite Token").strip()
     payref = st.text_input("Payment Reference").strip()
     tname = st.text_input("Tavern Name")
@@ -398,9 +413,10 @@ if menu == "Register Tavern":
                     st.error("Register failed")
 
 if menu == "Tavern Login":
-    st.markdown("<h2>🔑 Tavern Login (Owner)</h2>", unsafe_allow_html=True)
-    phone = st.text_input("Phone")
-    pin = st.text_input("PIN", type="password")
+    st.markdown("<h2 style='color:#FFB300'>🔑 Tavern Login (Owner)</h2>", unsafe_allow_html=True)
+    alert_box("Enter your Phone + PIN. PIN is 4 digits. Example: Phone 0761156354, PIN 1234", bg="#E3F2FD", border="#00BCD4")
+    phone = st.text_input("Phone - e.g. 0761156354")
+    pin = st.text_input("PIN - 4 digits", type="password")
     if st.button("Login", type="primary"):
         rows = get("taverns", f"select=*&phone=eq.{phone}")
         ok = None
@@ -419,7 +435,8 @@ if menu == "Tavern Login":
             st.rerun()
 
 if menu == "Staff Login":
-    st.markdown("<h2>👥 Staff Login</h2>", unsafe_allow_html=True)
+    st.markdown("<h2 style='color:#FFB300'>👥 Staff Login</h2>", unsafe_allow_html=True)
+    alert_box("Staff: Enter Tavern Phone + Your Phone + Your PIN", bg="#E3F2FD", border="#00BCD4")
     tp = st.text_input("Tavern Phone").strip()
     sp = st.text_input("Your Staff Phone").strip()
     spin = st.text_input("Your Staff PIN", type="password", max_chars=4).strip()
@@ -448,7 +465,7 @@ if menu == "Staff Login":
                 st.rerun()
 
 if menu == "Admin Login":
-    st.markdown("<h2>👑 Admin - Boss of ALL Taverns</h2>", unsafe_allow_html=True)
+    st.markdown("<h2 style='color:#FFB300'>👑 Admin - Boss of ALL Taverns</h2>", unsafe_allow_html=True)
     pw = st.text_input("Admin Password", type="password")
     if st.button("Admin Login", type="primary"):
         if pw == ADMIN_PW:
@@ -507,8 +524,8 @@ if menu == "Admin Login":
 if menu == "Staff Dashboard" and st.session_state.staff_user:
     su = st.session_state.staff_user
     tv = su.get("tavern") or {}
-    st.markdown(f"<h2>Hi {su.get('name')} - {tv.get('name')}</h2>", unsafe_allow_html=True)
-    st.write("Role: " + str(su.get("role")) + " | Your sales are recorded under YOUR name")
+    st.markdown(f"<h2 style='color:#FFB300'>Hi {su.get('name')} - {tv.get('name')}</h2>", unsafe_allow_html=True)
+    dark_text("Role: " + str(su.get("role")) + " | Your sales are recorded under YOUR name")
     ms = get("stock", f"select=*&tavern_id=eq.{tv.get('id')}")
     my = get("sales", f"select=*&tavern_id=eq.{tv.get('id')}")
     my_sales = [s for s in my if str(s.get("staff_name") or "") == str(su.get("name"))]
@@ -554,7 +571,7 @@ if menu == "Staff Dashboard" and st.session_state.staff_user:
                 btot = sum(b["total"] for b in st.session_state.basket)
                 ex, vat = vat_breakdown(btot)
                 big_total_box("🧾 TOTAL TO PAY (incl VAT)", f"R{btot:.2f}", "#FF6D00")
-                st.write(f"Subtotal ex VAT: R{ex:.2f} | VAT 15%: R{vat:.2f}")
+                dark_text(f"Subtotal ex VAT: R{ex:.2f} | VAT 15%: R{vat:.2f}")
                 cash = st.number_input("Cash Given", min_value=0.0, value=float(btot), step=10.0, key="b_cash")
                 ch = cash - btot
                 big_total_box("💵 CHANGE", f"R{ch:.2f}", "#00C853")
@@ -582,7 +599,7 @@ if menu == "Staff Dashboard" and st.session_state.staff_user:
             it = [x for x in ms if x.get("item") == sel][0]
             tot = float(it.get("price") or 0) * sq
             ex, vat = vat_breakdown(tot)
-            st.write(f"Subtotal ex VAT: R{ex:.2f} | VAT 15%: R{vat:.2f} | Total: R{tot:.2f}")
+            dark_text(f"Subtotal ex VAT: R{ex:.2f} | VAT 15%: R{vat:.2f} | Total: R{tot:.2f}")
             cash = st.number_input("Cash Given", min_value=0.0, value=float(tot), step=10.0, key="cash1")
             change = cash - tot
             big_total_box("💵 CHANGE", f"R{change:.2f}", "#00C853")
@@ -624,7 +641,7 @@ if menu == "Staff Dashboard" and st.session_state.staff_user:
 
 if menu == "Dashboard" and st.session_state.user:
     u = st.session_state.user
-    st.markdown(f"<h2>Welcome {u.get('name')} - TAVERN OWNER 👑</h2>", unsafe_allow_html=True)
+    st.markdown(f"<h2 style='color:#FFB300'>Welcome {u.get('name')} - TAVERN OWNER 👑</h2>", unsafe_allow_html=True)
     my_sales = get("sales", f"select=*&tavern_id=eq.{u.get('id')}")
     my_stock = get("stock", f"select=*&tavern_id=eq.{u.get('id')}")
     my_staff = get("staff", f"select=*&tavern_id=eq.{u.get('id')}")
@@ -636,12 +653,11 @@ if menu == "Dashboard" and st.session_state.user:
     with a: kpi_card("📅 TODAY SALES", f"R{mtd:.2f}", "#00C853", "Money today")
     with b: kpi_card("💰 TOTAL SALES", f"R{mt:.2f}", "#FFB300", "All time")
     with c: kpi_card("📦 STOCK VALUE", f"R{sv:.2f}", "#FF6D00", "Stock in tavern")
-    # FIXED LOW STOCK - BLACK TEXT ON YELLOW, NOT WHITE ON PINK
     low = [s for s in my_stock if int(s.get("qty") or 0) <= 5]
     if low:
+        # FIXED: BLACK text on YELLOW - visible
         alert_box(f"🚨 LOW STOCK - {len(low)} items running out: " + ", ".join([str(x.get('item')) for x in low]), bg="#FFF176", border="#FF6D00")
-    # NEW: PRINT DAY REPORT
-    st.markdown("<h3>🖨️ Print Today's Report</h3>", unsafe_allow_html=True)
+    st.markdown("<h3 style='color:#FFB300'>🖨️ Print Today's Report</h3>", unsafe_allow_html=True)
     print_day_report_button(u.get("name"), today_sales, my_stock, mtd, key="owner_day")
     if st.session_state.last_slip_owner:
         st.subheader("🧾 LAST SLIP - PRINT IT")
@@ -673,7 +689,7 @@ if menu == "Dashboard" and st.session_state.user:
                     break
         if topup_item:
             st.success(f"✅ You picked: {topup_item.get('item')} - Old Qty: {topup_item.get('qty')} | Sell: R{topup_item.get('price')} | Code: {topup_item.get('barcode') or ''}")
-            st.write(f"**ADDITION: {topup_item.get('qty')} + New Qty = New Total**")
+            dark_text(f"ADDITION: {topup_item.get('qty')} + New Qty = New Total")
             add_qty = st.number_input("How many did you buy now? (to ADD ON TOP)", min_value=1, value=12, key="topup_qty")
             new_cost = st.number_input("New Cost Price R - PER 1 ITEM (optional, leave to keep old)", min_value=0.0, value=float(topup_item.get("cost") or 0), key="topup_cost")
             new_price = st.number_input("New Sell Price R - PER 1 ITEM (optional, leave to keep old)", min_value=0.0, value=float(topup_item.get("price") or 0), key="topup_price")
@@ -697,7 +713,7 @@ if menu == "Dashboard" and st.session_state.user:
                 st.session_state.add_item_text = ""
                 st.rerun()
         elif item_typed.strip() == "":
-            st.write("Start typing... e.g. type `swi` for Switch, `co` for Coke")
+            dark_text("Start typing... e.g. type `swi` for Switch, `co` for Coke")
         else:
             matches = [x for x in my_stock if item_typed.strip().lower() in str(x.get("item") or "").lower() or item_typed.strip() in str(x.get("barcode") or "")]
             if matches:
@@ -707,7 +723,7 @@ if menu == "Dashboard" and st.session_state.user:
                         st.session_state.selected_topup_id = str(m.get("id"))
                         st.session_state.add_item_text = str(m.get("item"))
                         st.rerun()
-                st.write("If you want a DIFFERENT item, keep typing to make it different, or clear box.")
+                dark_text("If you want a DIFFERENT item, keep typing to make it different, or clear box.")
             else:
                 st.success(f"✅ '{item_typed}' is NEW - safe to add as new item.")
                 final_item = item_typed
@@ -742,10 +758,10 @@ if menu == "Dashboard" and st.session_state.user:
         st.subheader(f"Your Stock - {len(my_stock)} items")
         for s in my_stock:
             qty = int(s.get("qty") or 0)
-            color = "#FF3D00" if qty <= 5 else "#00C853"
+            color = "#C62828" if qty <= 5 else "#2E7D32"
             label = "🔴 LOW" if qty <= 5 else "🟢 OK"
             c1, c2, c3 = st.columns([3, 1, 1])
-            c1.markdown(f"<div style='background:white;border-radius:12px;padding:10px;color:#111111 !important'><b style='color:#111111 !important'>{s.get('item')}</b> - Qty: <b style='color:{color}'>{qty} {label}</b> | Sell: R{s.get('price')} | Barcode: {s.get('barcode') or ''}</div>", unsafe_allow_html=True)
+            c1.markdown(f"<div style='background-color:#FFFFFF !important;border-radius:12px;padding:10px;color:#000000 !important'><b style='color:#000000 !important'>{s.get('item')}</b> - Qty: <b style='color:{color}'>{qty} {label}</b> <span style='color:#000000 !important'>| Sell: R{s.get('price')} | Barcode: {s.get('barcode') or ''}</span></div>", unsafe_allow_html=True)
             if c2.button("➕ Top Up", key=f"topup_list_{s.get('id')}"):
                 st.session_state.selected_topup_id = str(s.get("id"))
                 st.session_state.add_item_text = str(s.get("item"))
@@ -785,7 +801,7 @@ if menu == "Dashboard" and st.session_state.user:
                 btot = sum(b["total"] for b in st.session_state.basket_owner)
                 ex, vat = vat_breakdown(btot)
                 big_total_box("🧾 TOTAL TO PAY (incl VAT)", f"R{btot:.2f}", "#FF6D00")
-                st.write(f"Subtotal ex VAT: R{ex:.2f} | VAT 15%: R{vat:.2f}")
+                dark_text(f"Subtotal ex VAT: R{ex:.2f} | VAT 15%: R{vat:.2f}")
                 cash = st.number_input("Cash Given", min_value=0.0, value=float(btot), step=10.0, key="ob_cash")
                 ch = cash - btot
                 big_total_box("💵 CHANGE", f"R{ch:.2f}", "#00C853")
@@ -833,7 +849,7 @@ if menu == "Dashboard" and st.session_state.user:
             names = [s.get("name") for s in my_staff]
             if nm not in names:
                 stars = rating_stars(tot, max_total)
-                st.write(str(nm) + " - Sales Total: R" + str(round(tot, 2)) + " | " + stars)
+                dark_text(str(nm) + " - Sales Total: R" + str(round(tot, 2)) + " | " + stars)
         st.divider()
         st.subheader("Add Staff")
         sn = st.text_input("Staff Name")
@@ -866,7 +882,7 @@ if menu == "Dashboard" and st.session_state.user:
                 st.warning("Barcode NOT in Stock")
     with tab6:
         st.subheader("Payment & Addressing")
-        st.write("Tavern: " + str(u.get("name")) + " | Phone: " + str(u.get("phone")))
+        dark_text("Tavern: " + str(u.get("name")) + " | Phone: " + str(u.get("phone")))
         opts = ["Cash", "Card", "EFT / Bank Transfer", "PayFast", "SnapScan / Zapper"]
         pm = st.selectbox("Payment Method", opts)
         addr = st.text_input("Tavern Address", value=u.get("tavern_address") or "")
@@ -931,18 +947,17 @@ if menu == "Dashboard" and st.session_state.user:
                 big_total_box("VAT 15%", f"R{inv_vat:.2f}", "#00BCD4")
                 big_total_box("TOTAL (incl VAT)", f"R{inv_total:.2f}", "#00C853")
                 inv_no = st.session_state.invoice_no
-                st.write(f"Invoice No: **INV-{inv_no}** | Date: {inv_date} | Customer: {cust_name} | Phone: {cust_phone}")
-                # Build invoice HTML
+                dark_text(f"Invoice No: INV-{inv_no} | Date: {inv_date} | Customer: {cust_name} | Phone: {cust_phone}")
                 rows = ""
                 for b in st.session_state.invoice_items:
-                    rows += f"<tr><td style='border:1px solid #000;padding:8px'>{b['item']}</td><td style='border:1px solid #000;padding:8px'>{b['qty']}</td><td style='border:1px solid #000;padding:8px'>R{b['price']:.2f}</td><td style='border:1px solid #000;padding:8px'>R{b['total']:.2f}</td></tr>"
+                    rows += f"<tr><td style='border:1px solid #000;padding:8px;color:black'>{b['item']}</td><td style='border:1px solid #000;padding:8px;color:black'>{b['qty']}</td><td style='border:1px solid #000;padding:8px;color:black'>R{b['price']:.2f}</td><td style='border:1px solid #000;padding:8px;color:black'>R{b['total']:.2f}</td></tr>"
                 inv_html = f"""
                 <div style="font-family:Arial;color:black;background:white;padding:20px">
                 <h2 style="text-align:center;color:black">🧾 TAX INVOICE</h2>
                 <p style="color:black"><b>{u.get('name')}</b><br>Owner: {u.get('owner')} | Phone: {u.get('phone')} | Address: {u.get('tavern_address') or ''}<br>VAT No: {u.get('vat_no') or 'Not VAT Registered - VAT shown for record'}</p>
                 <hr>
                 <p style="color:black"><b>Invoice No:</b> INV-{inv_no} | <b>Date:</b> {inv_date}<br><b>Customer:</b> {cust_name} | <b>Phone:</b> {cust_phone}</p>
-                <table style="width:100%;border-collapse:collapse;color:black"><tr><th style="border:1px solid #000;padding:8px;background:#eee">Item</th><th style="border:1px solid #000;padding:8px;background:#eee">Qty</th><th style="border:1px solid #000;padding:8px;background:#eee">Price (incl VAT)</th><th style="border:1px solid #000;padding:8px;background:#eee">Total</th></tr>{rows}</table>
+                <table style="width:100%;border-collapse:collapse;color:black"><tr><th style="border:1px solid #000;padding:8px;background:#eee;color:black">Item</th><th style="border:1px solid #000;padding:8px;background:#eee;color:black">Qty</th><th style="border:1px solid #000;padding:8px;background:#eee;color:black">Price (incl VAT)</th><th style="border:1px solid #000;padding:8px;background:#eee;color:black">Total</th></tr>{rows}</table>
                 <p style="text-align:right;color:black"><b>Subtotal (ex VAT): R{inv_ex:.2f}</b><br><b>VAT 15%: R{inv_vat:.2f}</b><br><b style="font-size:20px">TOTAL (incl VAT): R{inv_total:.2f}</b></p>
                 <p style="color:black">Payment Method: {u.get('pay_method') or 'Cash'} | Bank: {u.get('bank_name') or ''} | Acc: {u.get('acc_no') or ''}</p>
                 <p style="text-align:center;color:black">Thank you! - TavernPro SA</p>
@@ -953,7 +968,6 @@ if menu == "Dashboard" and st.session_state.user:
                 if c_inv1.button("✅ SAVE INVOICE + Reduce Stock", type="primary"):
                     for b in st.session_state.invoice_items:
                         post("sales", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "item": b["item"], "qty": b["qty"], "total": b["total"], "sale_date": str(inv_date), "staff_name": str(u.get("owner")) + " (Owner) - INVOICE INV-" + str(inv_no)})
-                        # Reduce stock
                         st_item = [x for x in my_stock if x.get("item") == b["item"]]
                         if st_item:
                             patch("stock", f"id=eq.{st_item[0].get('id')}", {"qty": max(0, int(st_item[0].get("qty") or 0) - b["qty"])})
