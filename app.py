@@ -74,16 +74,15 @@ def make_slip(tavern, staff, items, total, cash, change):
     lines.append("Thank you! Come again!")
     return "\n".join(lines)
 
-# ===== PRINT SLIP - RECOMMENDED WAY =====
 def print_slip_button(slip_text, key="print1"):
     if not slip_text:
         return
     safe = str(slip_text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>")
     html = f"""
     <div style="text-align:center;font-family:Arial">
-    <button onclick="printSlip_{key}()" style="background:#00C853;color:white;font-size:20px;padding:14px 28px;border:none;border-radius:12px;cursor:pointer;width:100%">🖨️ PRINT SLIP NOW</button>
+    <button onclick="printSlip_{key}()" style="background:#00C853;color:white;font-size:22px;font-weight:800;padding:16px 28px;border:none;border-radius:14px;cursor:pointer;width:100%;box-shadow:0 4px 0 #009624">🖨️ PRINT SLIP NOW</button>
     <p style="font-size:13px;color:#555">Press PRINT -> Choose Printer / Bluetooth Thermal Printer / Save as PDF</p>
-    <div id="slip-{key}" style="font-family:monospace;font-size:16px;white-space:pre-wrap;border:2px dashed black;padding:15px;margin-top:10px;text-align:left;background:white;color:black">{safe}</div>
+    <div id="slip-{key}" style="font-family:monospace;font-size:16px;white-space:pre-wrap;border:2px dashed black;padding:15px;margin-top:10px;text-align:left;background:white;color:black;border-radius:10px">{safe}</div>
     </div>
     <script>
     function printSlip_{key}() {{
@@ -113,13 +112,13 @@ def rating_stars(total, max_total):
 
 def live_scanner(key):
     html = """
-    <div style="background:#111;padding:12px;border-radius:12px;text-align:center;color:white">
-    <h3>📷 LIVE SCAN - Camera OFF until START</h3>
-    <button id="start-KEY" style="background:#00C853;color:white;font-size:18px;padding:12px 20px;border:none;border-radius:10px">▶️ START SCAN</button>
-    <button id="stop-KEY" style="background:#FF3D00;color:white;font-size:18px;padding:12px 20px;border:none;border-radius:10px;margin-left:10px">⏹️ STOP SCAN</button>
-    <div id="reader-KEY" style="width:100%;max-width:400px;margin:10px auto;background:white"></div>
+    <div style="background:#111;padding:16px;border-radius:16px;text-align:center;color:white;border:2px solid #FFB300">
+    <h3 style="color:#FFB300">📷 LIVE SCAN - Camera OFF until START</h3>
+    <button id="start-KEY" style="background:#00C853;color:white;font-size:18px;font-weight:800;padding:14px 22px;border:none;border-radius:12px">▶️ START SCAN</button>
+    <button id="stop-KEY" style="background:#FF3D00;color:white;font-size:18px;font-weight:800;padding:14px 22px;border:none;border-radius:12px;margin-left:10px">⏹️ STOP SCAN</button>
+    <div id="reader-KEY" style="width:100%;max-width:400px;margin:10px auto;background:white;border-radius:12px;overflow:hidden"></div>
     <h2 id="result-KEY" style="color:#00FF00">Camera OFF - Press START</h2>
-    <p>Tip: If camera fails, use your phone Camera app to scan, COPY number and paste below.</p>
+    <p style="color:#ccc">Tip: If camera fails, use your phone Camera app to scan, COPY number and paste below.</p>
     </div>
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
     <script>
@@ -142,9 +141,97 @@ def live_scanner(key):
     html = html.replace("KEY", key)
     st.markdown(html, unsafe_allow_html=True)
 
-st.set_page_config(page_title="TavernPro", page_icon="🍺")
-st.title("🍺 TavernPro SA - MADE FOR TAVERNS")
-st.caption(COPYRIGHT)
+# ===== NEW LOOK - TAVERN THEME =====
+st.set_page_config(page_title="TavernPro SA", page_icon="🍺", layout="wide")
+
+st.markdown("""
+<style>
+/* Main background - warm dark tavern feel */
+.stApp { background: #1A120B; }
+.main .block-container { padding-top: 10px; max-width: 1100px; }
+
+/* Hide default Streamlit header */
+header[data-testid="stHeader"] { background: #1A120B; }
+
+/* All text readable */
+h1,h2,h3,p,span,label { color: #FFF8E1; }
+.stMarkdown p { color: #FFF8E1; }
+
+/* Buttons - BIG, easy to tap */
+.stButton > button {
+    background: linear-gradient(135deg, #FF8F00, #FF6D00) !important;
+    color: white !important;
+    font-size: 18px !important;
+    font-weight: 800 !important;
+    padding: 14px 18px !important;
+    border-radius: 14px !important;
+    border: none !important;
+    box-shadow: 0 4px 0 #BF360C !important;
+    width: 100%;
+}
+.stButton > button:hover { filter: brightness(1.1); }
+div[data-testid="stButton"] > button[kind="primary"] {
+    background: linear-gradient(135deg, #00C853, #00A843) !important;
+    box-shadow: 0 4px 0 #00692E !important;
+}
+
+/* Inputs - big, white, easy */
+.stTextInput input, .stNumberInput input, .stSelectbox div[data-baseweb="select"] {
+    background: white !important; color: #111 !important;
+    font-size: 18px !important; border-radius: 12px !important;
+    min-height: 52px !important;
+}
+.stSelectbox label, .stTextInput label, .stNumberInput label { color: #FFD54F !important; font-weight: 800 !important; font-size: 16px !important; }
+
+/* Tabs - big */
+.stTabs [data-baseweb="tab"] { font-size: 17px !important; font-weight: 800 !important; color: #FFD54F !important; padding: 12px 16px !important; }
+.stTabs [aria-selected="true"] { background: #FF8F00 !important; color: white !important; border-radius: 12px 12px 0 0 !important; }
+
+/* Metric cards - override */
+div[data-testid="stMetric"] { background: white; border-radius: 16px; padding: 14px; border-left: 6px solid #FF8F00; }
+div[data-testid="stMetricLabel"] { color: #666 !important; font-weight: 800 !important; }
+div[data-testid="stMetricValue"] { color: #111 !important; font-size: 32px !important; font-weight: 900 !important; }
+
+/* Alerts */
+div[data-testid="stAlert"] { border-radius: 14px !important; font-size: 16px !important; font-weight: 600 !important; }
+
+/* Sidebar */
+section[data-testid="stSidebar"] { background: #0D0906 !important; }
+section[data-testid="stSidebar"] * { color: #FFD54F !important; }
+</style>
+""", unsafe_allow_html=True)
+
+# ===== HERO HEADER - Tavern Sign =====
+st.markdown("""
+<div style="background:linear-gradient(135deg,#0D0906 0%,#2B1A0A 60%,#FF6D00 130%);border:3px solid #FFB300;border-radius:20px;padding:18px 18px 14px;text-align:center;margin-bottom:12px;box-shadow:0 8px 30px rgba(0,0,0,0.5)">
+  <div style="font-size:44px;line-height:1">🍺</div>
+  <div style="font-size:38px;font-weight:900;color:#FFB300;letter-spacing:1px;line-height:1">TAVERNPRO <span style="color:white">SA</span></div>
+  <div style="color:#FFE082;font-size:15px;font-weight:700;margin-top:6px">MADE FOR TAVERNS &nbsp;•&nbsp; SELL FAST &nbsp;•&nbsp; KNOW YOUR MONEY &nbsp;•&nbsp; NO PAPER</div>
+  <div style="margin-top:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+    <span style="background:#00C853;color:white;padding:6px 12px;border-radius:20px;font-size:13px;font-weight:800">✅ SELL IN 2 TAPS</span>
+    <span style="background:white;color:#111;padding:6px 12px;border-radius:20px;font-size:13px;font-weight:800">📦 STOCK GUARD</span>
+    <span style="background:#FFD600;color:#111;padding:6px 12px;border-radius:20px;font-size:13px;font-weight:800">🧾 PRINT SLIP</span>
+  </div>
+</div>
+""", unsafe_allow_html=True)
+st.markdown(f"<p style='text-align:center;color:#BCAAA4;font-size:12px'>{COPYRIGHT} | WhatsApp: 0761156354</p>", unsafe_allow_html=True)
+
+def kpi_card(label, value, color="#FF8F00", sub=""):
+    st.markdown(f"""
+    <div style="background:white;border-radius:18px;padding:16px 14px;border-top:6px solid {color};box-shadow:0 4px 14px rgba(0,0,0,0.35);text-align:center">
+      <div style="color:#777;font-size:13px;font-weight:800;letter-spacing:1px">{label}</div>
+      <div style="color:#111;font-size:32px;font-weight:900;line-height:1.1;margin:6px 0">{value}</div>
+      <div style="color:#888;font-size:12px">{sub}</div>
+    </div>
+    """, unsafe_allow_html=True)
+
+def big_total_box(label, value, bg="#00C853"):
+    st.markdown(f"""
+    <div style="background:{bg};border-radius:16px;padding:16px;text-align:center;box-shadow:0 4px 0 rgba(0,0,0,0.25)">
+      <div style="color:white;font-size:14px;font-weight:800;letter-spacing:1px">{label}</div>
+      <div style="color:white;font-size:36px;font-weight:900">{value}</div>
+    </div>
+    """, unsafe_allow_html=True)
 
 if "user" not in st.session_state:
     st.session_state.user = None
@@ -187,7 +274,7 @@ if menu == "Logout":
     st.rerun()
 
 if menu == "Register Tavern":
-    st.header("📝 Register Your Tavern")
+    st.markdown("<h2 style='color:#FFB300'>📝 Register Your Tavern</h2>", unsafe_allow_html=True)
     st.warning("STEP 1 - PAY FIRST: Pay R199 to get Token.")
     st.info(PAY_INFO)
     st.subheader("STEP 2 - Register After Payment")
@@ -215,10 +302,10 @@ if menu == "Register Tavern":
                     st.error("Register failed")
 
 if menu == "Tavern Login":
-    st.header("🔑 Tavern Login (Owner)")
+    st.markdown("<h2 style='color:#FFB300'>🔑 Tavern Login (Owner)</h2>", unsafe_allow_html=True)
     phone = st.text_input("Phone")
     pin = st.text_input("PIN", type="password")
-    if st.button("Login"):
+    if st.button("Login", type="primary"):
         rows = get("taverns", f"select=*&phone=eq.{phone}")
         ok = None
         for r in rows:
@@ -236,11 +323,11 @@ if menu == "Tavern Login":
             st.rerun()
 
 if menu == "Staff Login":
-    st.header("👥 Staff Login")
+    st.markdown("<h2 style='color:#FFB300'>👥 Staff Login</h2>", unsafe_allow_html=True)
     tp = st.text_input("Tavern Phone").strip()
     sp = st.text_input("Your Staff Phone").strip()
     spin = st.text_input("Your Staff PIN", type="password", max_chars=4).strip()
-    if st.button("Staff Login"):
+    if st.button("Staff Login", type="primary"):
         taverns = get("taverns", f"select=*&phone=eq.{tp}")
         if not taverns:
             st.error("Tavern phone not found")
@@ -265,9 +352,9 @@ if menu == "Staff Login":
                 st.rerun()
 
 if menu == "Admin Login":
-    st.header("👑 Admin - Boss of ALL Taverns")
+    st.markdown("<h2 style='color:#FFB300'>👑 Admin - Boss of ALL Taverns</h2>", unsafe_allow_html=True)
     pw = st.text_input("Admin Password", type="password")
-    if st.button("Admin Login"):
+    if st.button("Admin Login", type="primary"):
         if pw == ADMIN_PW:
             st.session_state.is_admin = True
             st.rerun()
@@ -288,17 +375,14 @@ if menu == "Admin Login":
             if s.get("tavern_name"):
                 an.add(s.get("tavern_name"))
         c1, c2, c3, c4 = st.columns(4)
-        c1.metric("Total Revenue", f"R{tr:.2f}")
-        c2.metric("Today Sales", f"R{td:.2f}")
-        c3.metric("Total Taverns", len(allt))
-        c4.metric("Active Taverns", len(an))
+        with c1: kpi_card("💰 TOTAL REVENUE", f"R{tr:.2f}", "#00C853")
+        with c2: kpi_card("📅 TODAY SALES", f"R{td:.2f}", "#FF8F00")
+        with c3: kpi_card("🏪 TOTAL TAVERNS", str(len(allt)), "#FFB300")
+        with c4: kpi_card("🟢 ACTIVE TAVERNS", str(len(an)), "#00BCD4")
         for name in an:
-            ts = []
-            for s in alls:
-                if s.get("tavern_name") == name:
-                    ts.append(s)
+            ts = [s for s in alls if s.get("tavern_name") == name]
             tot = sum(float(s.get("total") or 0) for s in ts)
-            st.write("🟢 " + str(name) + " | Total: R" + str(round(tot, 2)) + " | Sales: " + str(len(ts)))
+            st.markdown(f"<div style='background:white;border-radius:12px;padding:12px;margin:6px 0;color:#111'><b>🟢 {name}</b> | Total: <b>R{round(tot,2)}</b> | Sales: {len(ts)}</div>", unsafe_allow_html=True)
         st.subheader("🏪 All Taverns")
         for tv in allt:
             b = tv.get("is_active") == False
@@ -317,7 +401,7 @@ if menu == "Admin Login":
         nt = st.text_input("Tavern Name for Token")
         nph = st.text_input("Phone for Token")
         pay_conf = st.checkbox("I confirm this tavern PAID R199")
-        if st.button("Create Token"):
+        if st.button("Create Token", type="primary"):
             if not pay_conf:
                 st.error("Tick payment confirmation first!")
             else:
@@ -333,25 +417,19 @@ if menu == "Admin Login":
 if menu == "Staff Dashboard" and st.session_state.staff_user:
     su = st.session_state.staff_user
     tv = su.get("tavern") or {}
-    st.header("Hi " + str(su.get("name")) + " - " + str(tv.get("name")))
+    st.markdown(f"<h2 style='color:#FFB300'>Hi {su.get('name')} - {tv.get('name')}</h2>", unsafe_allow_html=True)
     st.write("Role: " + str(su.get("role")) + " | Your sales are recorded under YOUR name")
     ms = get("stock", f"select=*&tavern_id=eq.{tv.get('id')}")
     my = get("sales", f"select=*&tavern_id=eq.{tv.get('id')}")
-    my_sales = []
-    for s in my:
-        if str(s.get("staff_name") or "") == str(su.get("name")):
-            my_sales.append(s)
-    today_my = []
-    for s in my_sales:
-        if str(s.get("sale_date")) == str(date.today()):
-            today_my.append(s)
+    my_sales = [s for s in my if str(s.get("staff_name") or "") == str(su.get("name"))]
+    today_my = [s for s in my_sales if str(s.get("sale_date")) == str(date.today())]
     my_today_total = sum(float(s.get("total") or 0) for s in today_my)
     my_total = sum(float(s.get("total") or 0) for s in my_sales)
     st.subheader("MY RECORD - " + str(su.get("name")))
     k1, k2, k3 = st.columns(3)
-    k1.metric("My Sales Today", f"R{my_today_total:.2f}")
-    k2.metric("My Sales Count Today", len(today_my))
-    k3.metric("My Total Ever", f"R{my_total:.2f}")
+    with k1: kpi_card("💰 MY SALES TODAY", f"R{my_today_total:.2f}", "#00C853")
+    with k2: kpi_card("🧾 SALES TODAY", str(len(today_my)), "#FF8F00")
+    with k3: kpi_card("🏆 MY TOTAL EVER", f"R{my_total:.2f}", "#FFB300")
     stars = rating_stars(my_today_total, my_today_total if my_today_total > 0 else 1)
     st.info("Your Rating Today: " + stars)
     st.subheader("My Sales List")
@@ -362,7 +440,7 @@ if menu == "Staff Dashboard" and st.session_state.staff_user:
         st.code(st.session_state.last_slip)
         print_slip_button(st.session_state.last_slip, key="staff1")
         st.download_button("Download Slip", data=st.session_state.last_slip, file_name="slip.txt", mime="text/plain")
-    t1, t2, t3 = st.tabs(["BASKET", "Single Sell", "LIVE SCAN"])
+    t1, t2, t3 = st.tabs(["🛒 BASKET", "⚡ Single Sell", "📷 LIVE SCAN"])
     with t1:
         st.subheader("Basket - Scan first, Pay once")
         if ms:
@@ -384,10 +462,10 @@ if menu == "Staff Dashboard" and st.session_state.staff_user:
                 for b in st.session_state.basket:
                     st.write(str(b["item"]) + " x" + str(b["qty"]) + " = R" + str(round(b["total"], 2)))
                 btot = sum(b["total"] for b in st.session_state.basket)
-                st.success("TOTAL: R" + str(round(btot, 2)))
+                big_total_box("🧾 TOTAL TO PAY", f"R{btot:.2f}", "#FF6D00")
                 cash = st.number_input("Cash Given", min_value=0.0, value=float(btot), step=10.0, key="b_cash")
                 ch = cash - btot
-                st.metric("CHANGE", f"R{ch:.2f}")
+                big_total_box("💵 CHANGE", f"R{ch:.2f}", "#00C853")
                 if st.button("PAY + SLIP - Recorded under MY NAME", type="primary"):
                     if cash < btot:
                         st.error("Cash less!")
@@ -413,8 +491,8 @@ if menu == "Staff Dashboard" and st.session_state.staff_user:
             tot = float(it.get("price") or 0) * sq
             cash = st.number_input("Cash Given", min_value=0.0, value=float(tot), step=10.0, key="cash1")
             change = cash - tot
-            st.metric("CHANGE", f"R{change:.2f}")
-            if st.button("Record Sale + Slip - MY NAME"):
+            big_total_box("💵 CHANGE", f"R{change:.2f}", "#00C853")
+            if st.button("Record Sale + Slip - MY NAME", type="primary"):
                 if cash < tot:
                     st.error("Cash less!")
                 else:
@@ -435,7 +513,7 @@ if menu == "Staff Dashboard" and st.session_state.staff_user:
                 f = fnd[0]
                 st.success("Found: " + str(f.get("item")) + " - R" + str(f.get("price")))
                 q2 = st.number_input("Qty", min_value=1, value=1, key="sq2")
-                if st.button("Add Scanned to Basket"):
+                if st.button("Add Scanned to Basket", type="primary"):
                     found = False
                     for b in st.session_state.basket:
                         if b["item"] == f.get("item"):
@@ -452,22 +530,21 @@ if menu == "Staff Dashboard" and st.session_state.staff_user:
 
 if menu == "Dashboard" and st.session_state.user:
     u = st.session_state.user
-    st.header("Welcome " + str(u.get("name")) + " - TAVERN OWNER")
+    st.markdown(f"<h2 style='color:#FFB300'>Welcome {u.get('name')} - TAVERN OWNER 👑</h2>", unsafe_allow_html=True)
     my_sales = get("sales", f"select=*&tavern_id=eq.{u.get('id')}")
     my_stock = get("stock", f"select=*&tavern_id=eq.{u.get('id')}")
     my_staff = get("staff", f"select=*&tavern_id=eq.{u.get('id')}")
     mt = sum(float(s.get("total") or 0) for s in my_sales)
-    mtd = 0
-    for s in my_sales:
-        if str(s.get("sale_date")) == str(date.today()):
-            mtd = mtd + float(s.get("total") or 0)
-    sv = 0
-    for s in my_stock:
-        sv = sv + float(s.get("price") or 0) * max(0, int(s.get("qty") or 0))
+    mtd = sum(float(s.get("total") or 0) for s in my_sales if str(s.get("sale_date")) == str(date.today()))
+    sv = sum(float(s.get("price") or 0) * max(0, int(s.get("qty") or 0)) for s in my_stock)
     a, b, c = st.columns(3)
-    a.metric("Today Sales", f"R{mtd:.2f}")
-    b.metric("Total Sales", f"R{mt:.2f}")
-    c.metric("Stock Value", f"R{sv:.2f}")
+    with a: kpi_card("📅 TODAY SALES", f"R{mtd:.2f}", "#00C853", "Money today")
+    with b: kpi_card("💰 TOTAL SALES", f"R{mt:.2f}", "#FFB300", "All time")
+    with c: kpi_card("📦 STOCK VALUE", f"R{sv:.2f}", "#FF6D00", "Stock in tavern")
+    # Low stock alert - easy red
+    low = [s for s in my_stock if int(s.get("qty") or 0) <= 5]
+    if low:
+        st.error(f"🚨 LOW STOCK - {len(low)} items running out: " + ", ".join([str(x.get('item')) for x in low]))
     if st.session_state.last_slip_owner:
         st.subheader("🧾 LAST SLIP - PRINT IT")
         st.code(st.session_state.last_slip_owner)
@@ -484,7 +561,7 @@ if menu == "Dashboard" and st.session_state.user:
         df2 = pd.DataFrame(my_stock)
         st.write("Stock Left")
         st.bar_chart(df2.set_index("item")["qty"])
-    tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs(["Stock", "Basket Till", "Sales", "Staff + Rating", "LIVE SCAN", "Payment", "Staff Accountability"])
+    tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs(["📦 Stock", "🛒 Basket Till", "🧾 Sales", "👥 Staff + Rating", "📷 LIVE SCAN", "💳 Payment", "👀 Staff Accountability"])
     with tab1:
         st.subheader("Add Stock - Type, TAP, Add On Top")
         st.info("Type 2-3 letters, TAP item, then type how many you bought - it ADDS on top of old stock. No duplicate.")
@@ -540,7 +617,7 @@ if menu == "Dashboard" and st.session_state.user:
                 final_qty = st.number_input("Qty - How many did you buy?", min_value=1, value=12)
                 final_cost = st.number_input("Cost Price R - PER 1 ITEM, not for all", min_value=0.0, value=0.0)
                 final_price = st.number_input("Sell Price R - PER 1 ITEM", min_value=0.0, value=0.0)
-                if st.button("Add NEW Stock"):
+                if st.button("Add NEW Stock", type="primary"):
                     item_clean = str(final_item or "").strip().lower()
                     bc_clean = str(final_bc or "").strip()
                     dup_item = [x for x in my_stock if str(x.get("item") or "").strip().lower() == item_clean]
@@ -566,8 +643,11 @@ if menu == "Dashboard" and st.session_state.user:
         st.divider()
         st.subheader(f"Your Stock - {len(my_stock)} items")
         for s in my_stock:
+            qty = int(s.get("qty") or 0)
+            color = "#FF3D00" if qty <= 5 else "#00C853"
+            label = "🔴 LOW" if qty <= 5 else "🟢 OK"
             c1, c2, c3 = st.columns([3, 1, 1])
-            c1.write(str(s.get("item")) + " - Qty: " + str(s.get("qty")) + " | Sell: R" + str(s.get("price")) + " | Barcode: " + str(s.get("barcode") or ""))
+            c1.markdown(f"<div style='background:white;border-radius:12px;padding:10px;color:#111'><b>{s.get('item')}</b> - Qty: <b style='color:{color}'>{qty} {label}</b> | Sell: R{s.get('price')} | Barcode: {s.get('barcode') or ''}</div>", unsafe_allow_html=True)
             if c2.button("➕ Top Up", key=f"topup_list_{s.get('id')}"):
                 st.session_state.selected_topup_id = str(s.get("id"))
                 st.session_state.add_item_text = str(s.get("item"))
@@ -605,10 +685,10 @@ if menu == "Dashboard" and st.session_state.user:
                 for b in st.session_state.basket_owner:
                     st.write(str(b["item"]) + " x" + str(b["qty"]) + " = R" + str(round(b["total"], 2)))
                 btot = sum(b["total"] for b in st.session_state.basket_owner)
-                st.success("TOTAL: R" + str(round(btot, 2)))
+                big_total_box("🧾 TOTAL TO PAY", f"R{btot:.2f}", "#FF6D00")
                 cash = st.number_input("Cash Given", min_value=0.0, value=float(btot), step=10.0, key="ob_cash")
                 ch = cash - btot
-                st.metric("CHANGE", f"R{ch:.2f}")
+                big_total_box("💵 CHANGE", f"R{ch:.2f}", "#00C853")
                 if st.button("PAY + SLIP", type="primary"):
                     if cash < btot:
                         st.error("Cash less!")
@@ -636,19 +716,13 @@ if menu == "Dashboard" and st.session_state.user:
         for s in my_sales:
             nm = s.get("staff_name") or "Unknown"
             staff_totals[nm] = staff_totals.get(nm, 0) + float(s.get("total") or 0)
-        max_total = 0
-        for v in staff_totals.values():
-            if v > max_total:
-                max_total = v
+        max_total = max(staff_totals.values()) if staff_totals else 0
         for sf in my_staff:
             nm = sf.get("name")
             tot = staff_totals.get(nm, 0)
-            cnt = 0
-            for s in my_sales:
-                if str(s.get("staff_name") or "") == str(nm):
-                    cnt = cnt + 1
+            cnt = sum(1 for s in my_sales if str(s.get("staff_name") or "") == str(nm))
             stars = rating_stars(tot, max_total)
-            st.write(str(nm) + " - " + str(sf.get("role")) + " - Sales: " + str(cnt) + " | Total: R" + str(round(tot, 2)) + " | " + stars)
+            st.markdown(f"<div style='background:white;border-radius:12px;padding:12px;color:#111;margin:6px 0'><b>{nm}</b> - {sf.get('role')} - Sales: {cnt} | Total: <b>R{round(tot,2)}</b> | {stars}</div>", unsafe_allow_html=True)
             if st.button("Fire " + str(nm), key=f"fire_{sf.get('id')}"):
                 dele("staff", f"id=eq.{sf.get('id')}")
                 st.success(str(nm) + " fired!")
@@ -664,7 +738,7 @@ if menu == "Dashboard" and st.session_state.user:
         sr = st.text_input("Role")
         sph = st.text_input("Staff Phone")
         spn = st.text_input("Staff PIN", type="password", max_chars=4)
-        if st.button("Add Staff"):
+        if st.button("Add Staff", type="primary"):
             ok = post("staff", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "name": sn, "role": sr, "phone": sph, "pin": hash_pin(spn)})
             if ok:
                 st.success("Staff added! PIN: " + spn)
@@ -679,7 +753,7 @@ if menu == "Dashboard" and st.session_state.user:
                 f = fnd[0]
                 st.success("Found: " + str(f.get("item")) + " - R" + str(f.get("price")))
                 q2 = st.number_input("Qty", min_value=1, value=1, key="scan_qty")
-                if st.button("Sell Scanned Item"):
+                if st.button("Sell Scanned Item", type="primary"):
                     tot = float(f.get("price") or 0) * q2
                     owner_name = str(u.get("owner")) + " (Owner)"
                     post("sales", {"tavern_id": u.get("id"), "tavern_name": u.get("name"), "item": f.get("item"), "qty": q2, "total": tot, "sale_date": str(date.today()), "staff_name": owner_name})
@@ -698,7 +772,7 @@ if menu == "Dashboard" and st.session_state.user:
         an = st.text_input("Account Number", value=u.get("acc_no") or "")
         ah = st.text_input("Account Holder", value=u.get("acc_holder") or "")
         br = st.text_input("Branch Code", value=u.get("branch_code") or "")
-        if st.button("Save Payment Details"):
+        if st.button("Save Payment Details", type="primary"):
             ok = patch("taverns", f"id=eq.{u.get('id')}", {"tavern_address": addr, "pay_method": pm, "bank_name": bn, "acc_no": an, "acc_holder": ah, "branch_code": br})
             if ok:
                 st.success("Saved!")
@@ -714,10 +788,7 @@ if menu == "Dashboard" and st.session_state.user:
             if nm not in names:
                 names.append(nm)
         filt = st.selectbox("Filter by Staff", names)
-        filt_sales = []
-        for s in my_sales:
-            if filt == "All" or str(s.get("staff_name") or "Unknown") == filt:
-                filt_sales.append(s)
+        filt_sales = [s for s in my_sales if filt == "All" or str(s.get("staff_name") or "Unknown") == filt]
         for s in filt_sales:
             st.write(str(s.get("sale_date")) + " | " + str(s.get("staff_name") or "Unknown") + " sold " + str(s.get("item")) + " x" + str(s.get("qty")) + " = R" + str(s.get("total")))
         buf2 = io.StringIO()
