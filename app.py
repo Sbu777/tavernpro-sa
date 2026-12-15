@@ -35,29 +35,23 @@ def dele(t,q):
     try:
         r=requests.delete(f"{URL}/rest/v1/{t}?{q}",headers=H,timeout=15); return r.status_code in [200,204]
     except: return False
-
 def vat_breakdown(total):
     ex=total/1.15; return ex, total-ex
 def now_str():
     return datetime.now().strftime("%A, %d %b %Y | %H:%M:%S")
-
 def make_slip(tavern, staff, items, total, cash, change):
     ex,vat=vat_breakdown(total)
-    L=[]
-    L.append("="*32); L.append(str(tavern)); L.append("TAVERNPRO SA - TILL SLIP"); L.append("="*32)
+    L=[]; L.append("="*32); L.append(str(tavern)); L.append("TAVERNPRO SA - TILL SLIP"); L.append("="*32)
     L.append("Date & Time: "+now_str()); L.append("Served by: "+str(staff)); L.append("-"*32)
     for b in items: L.append(str(b["item"])+" x"+str(b["qty"])+" = R"+str(round(b["total"],2)))
     L.append("-"*32); L.append(f"SUBTOTAL (ex VAT): R{ex:.2f}"); L.append(f"VAT 15%: R{vat:.2f}")
     L.append("TOTAL (incl VAT): R"+str(round(total,2))); L.append("CASH: R"+str(round(cash,2))); L.append("CHANGE: R"+str(round(change,2)))
-    L.append("="*32); L.append("Thank you! Come again!"); L.append(COPYRIGHT)
-    return "\n".join(L)
-
+    L.append("="*32); L.append("Thank you! Come again!"); L.append(COPYRIGHT); return "\n".join(L)
 def print_slip_button(slip_text, key="print1"):
     if not slip_text: return
     safe=str(slip_text).replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\n","<br>")
     html=f"""<div style="text-align:center"><button onclick="printSlip_{key}()" style="background:#00C853;color:#FFFFFF;font-size:22px;font-weight:900;padding:16px 28px;border:none;border-radius:14px;cursor:pointer;width:100%">🖨️ PRINT SLIP NOW</button><p style="font-size:13px;color:#FFFFFF">Press PRINT -> Choose Printer / Save as PDF</p><div id="slip-{key}" style="font-family:monospace;font-size:16px;white-space:pre-wrap;border:2px dashed black;padding:15px;margin-top:10px;text-align:left;background:#FFFFFF;color:#000000;border-radius:10px">{safe}</div></div><script>function printSlip_{key}(){{var c=document.getElementById('slip-{key}').innerHTML;var w=window.open('','_blank','width=400,height=600');w.document.write('<html><head><title>Slip</title><style>body{{font-family:monospace;font-size:18px;padding:15px;color:#000;background:#fff}}</style></head><body>'+c+'<br><br><button onclick="window.print()">PRINT</button></body></html>');w.document.close();setTimeout(function(){{w.print();}},500);}}</script>"""
     components.html(html,height=380)
-
 def print_day_report_button(tavern_name, sales_today, stock_list, total_today, key="dayrep"):
     rows=""
     for s in sales_today: rows+=f"<tr><td style='border:1px solid #000;padding:6px;color:#000'>{s.get('sale_date')}</td><td style='border:1px solid #000;padding:6px;color:#000'>{s.get('item')}</td><td style='border:1px solid #000;padding:6px;color:#000'>{s.get('qty')}</td><td style='border:1px solid #000;padding:6px;color:#000'>R{float(s.get('total') or 0):.2f}</td><td style='border:1px solid #000;padding:6px;color:#000'>{s.get('staff_name') or ''}</td></tr>"
@@ -68,7 +62,6 @@ def print_day_report_button(tavern_name, sales_today, stock_list, total_today, k
     hc=f"""<div style="font-family:Arial;color:#000;background:#fff;padding:15px"><h2 style="text-align:center;color:#000">🍺 {tavern_name} - DAILY REPORT</h2><p style="text-align:center;color:#000"><b>Date & Time:</b> {now_str()}</p><h3 style="color:#000">🧾 SALES TODAY</h3><table style="width:100%;border-collapse:collapse;color:#000"><tr><th style="border:1px solid #000;padding:6px;background:#eee;color:#000">Date</th><th style="border:1px solid #000;padding:6px;background:#eee;color:#000">Item</th><th style="border:1px solid #000;padding:6px;background:#eee;color:#000">Qty</th><th style="border:1px solid #000;padding:6px;background:#eee;color:#000">Total</th><th style="border:1px solid #000;padding:6px;background:#eee;color:#000">Staff</th></tr>{rows}</table><p style="color:#000"><b>TOTAL (incl VAT): R{total_today:.2f}</b><br>Ex VAT: R{ex:.2f} | VAT: R{vat:.2f}</p><h3 style="color:#000">📦 STOCK LEFT</h3><table style="width:100%;border-collapse:collapse;color:#000"><tr><th style="border:1px solid #000;padding:6px;background:#eee;color:#000">Item</th><th style="border:1px solid #000;padding:6px;background:#eee;color:#000">Qty</th><th style="border:1px solid #000;padding:6px;background:#eee;color:#000">Price</th><th style="border:1px solid #000;padding:6px;background:#eee;color:#000">Value</th></tr>{sh}</table><p style="text-align:center;color:#000">--- End ---<br>{COPYRIGHT}</p></div>"""
     btn=f"""<div style="text-align:center"><button onclick="printDay_{key}()" style="background:#FF6D00;color:#FFFFFF;font-size:19px;font-weight:900;padding:16px 24px;border:none;border-radius:14px;cursor:pointer;width:100%">🖨️ PRINT TODAY'S REPORT - SALES + STOCK - PDF</button><p style="color:#FFFFFF;font-size:13px">{now_str()}</p><div id="dayrep-{key}" style="display:none">{hc}</div></div><script>function printDay_{key}(){{var c=document.getElementById('dayrep-{key}').innerHTML;var w=window.open('','_blank','width=800,height=800');w.document.write('<html><head><title>Daily Report</title><style>body{{font-family:Arial;color:#000;background:#fff;padding:20px}}</style></head><body>'+c+'<br><button onclick="window.print()">PRINT / SAVE PDF</button></body></html>');w.document.close();setTimeout(function(){{w.print();}},500);}}</script>"""
     components.html(btn,height=115)
-
 def print_accountability_button(tavern_name, sales_list, key="acc"):
     totals={}
     for s in sales_list:
@@ -81,11 +74,9 @@ def print_accountability_button(tavern_name, sales_list, key="acc"):
     hc=f"""<div style="font-family:Arial;color:#000;background:#fff;padding:15px"><h2 style="text-align:center;color:#000">👀 STAFF ACCOUNTABILITY REPORT</h2><p style="text-align:center;color:#000"><b>Tavern:</b> {tavern_name}<br><b>Date & Time:</b> {now_str()}</p><h3 style="color:#000">TOTALS PER STAFF</h3>{th}<p style="color:#000"><b>GRAND TOTAL (incl VAT): R{grand:.2f}</b> | Ex VAT: R{ex:.2f} | VAT: R{vat:.2f}</p><h3 style="color:#000">FULL RECORD</h3><table style="width:100%;border-collapse:collapse;color:#000"><tr><th style="border:1px solid #000;padding:6px;background:#eee;color:#000">Date</th><th style="border:1px solid #000;padding:6px;background:#eee;color:#000">Staff</th><th style="border:1px solid #000;padding:6px;background:#eee;color:#000">Item</th><th style="border:1px solid #000;padding:6px;background:#eee;color:#000">Qty</th><th style="border:1px solid #000;padding:6px;background:#eee;color:#000">Total</th></tr>{rows}</table><p style="text-align:center;color:#000">Signed: Owner _____________ | Date: {date.today().strftime('%d/%m/%Y')}<br>{COPYRIGHT}</p></div>"""
     btn=f"""<div style="text-align:center"><button onclick="printAcc_{key}()" style="background:#7B1FA2;color:#FFFFFF;font-size:19px;font-weight:900;padding:16px 24px;border:none;border-radius:14px;cursor:pointer;width:100%">🖨️ PRINT STAFF ACCOUNTABILITY REPORT - PDF</button><p style="color:#FFFFFF;font-size:13px">{now_str()}</p><div id="acc-{key}" style="display:none">{hc}</div></div><script>function printAcc_{key}(){{var c=document.getElementById('acc-{key}').innerHTML;var w=window.open('','_blank','width=800,height=800');w.document.write('<html><head><title>Accountability</title><style>body{{font-family:Arial;color:#000;background:#fff;padding:20px}}</style></head><body>'+c+'<br><button onclick="window.print()">PRINT / SAVE PDF</button></body></html>');w.document.close();setTimeout(function(){{w.print();}},500);}}</script>"""
     components.html(btn,height=115)
-
 def print_invoice_button(inv_html, key="inv1"):
     html=f"""<div style="text-align:center"><button onclick="printInv_{key}()" style="background:#00C853;color:#FFFFFF;font-size:20px;font-weight:900;padding:16px 24px;border:none;border-radius:14px;cursor:pointer;width:100%">🖨️ PRINT INVOICE - PDF</button><p style="color:#FFFFFF;font-size:13px">{now_str()}</p><div id="inv-{key}" style="display:none">{inv_html}</div></div><script>function printInv_{key}(){{var c=document.getElementById('inv-{key}').innerHTML;var w=window.open('','_blank','width=700,height=800');w.document.write('<html><head><title>Invoice</title><style>body{{font-family:Arial;color:#000;background:#fff;padding:20px}}</style></head><body>'+c+'<br><button onclick="window.print()">PRINT / SAVE PDF</button></body></html>');w.document.close();setTimeout(function(){{w.print();}},500);}}</script>"""
     components.html(html,height=115)
-
 def rating_stars(total, max_total):
     if max_total<=0: return "⭐ NO SALES"
     pct=total/max_total
@@ -94,45 +85,49 @@ def rating_stars(total, max_total):
     if pct>=0.3: return "⭐⭐⭐ OK"
     if pct>0: return "⭐⭐ LOW"
     return "⭐ NO SALES"
-
 def live_scanner(key):
     html="""<div style="background:#000000;padding:16px;border-radius:16px;text-align:center;color:#FFFFFF;border:2px solid #FFB300"><h3 style="color:#FFB300">📷 LIVE SCAN - Camera OFF until START</h3><button id="start-KEY" style="background:#00C853;color:#FFFFFF;font-size:18px;font-weight:900;padding:14px 22px;border:none;border-radius:12px">▶️ START SCAN</button><button id="stop-KEY" style="background:#FF3D00;color:#FFFFFF;font-size:18px;font-weight:900;padding:14px 22px;border:none;border-radius:12px;margin-left:10px">⏹️ STOP SCAN</button><div id="reader-KEY" style="width:100%;max-width:400px;margin:10px auto;background:#FFFFFF;border-radius:12px;overflow:hidden"></div><h2 id="result-KEY" style="color:#00FF00">Camera OFF - Press START</h2><p style="color:#FFFFFF">Tip: If camera fails, use phone Camera app to scan, COPY number and paste below.</p></div><script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script><script>let scannerKEY=null;document.getElementById('start-KEY').onclick=function(){if(scannerKEY)return;document.getElementById('result-KEY').innerText='Camera ON - Point at barcode...';scannerKEY=new Html5QrcodeScanner("reader-KEY",{fps:10,qrbox:250});scannerKEY.render(function(t){document.getElementById('result-KEY').innerText='SCANNED: '+t;try{navigator.clipboard.writeText(t);}catch(e){}});};document.getElementById('stop-KEY').onclick=function(){if(scannerKEY){scannerKEY.clear();scannerKEY=null;}document.getElementById('result-KEY').innerText='Camera OFF';};</script>"""
     st.markdown(html.replace("KEY",key),unsafe_allow_html=True)
 
-# ===== THEME - SIMPLE, NO GLOBAL TEXT COLOUR BUG =====
 st.set_page_config(page_title="TavernPro SA", page_icon="🍺", layout="wide")
 st.markdown("""
 <style>
 .stApp { background-color: #121212 !important; }
 .main .block-container { padding-top: 8px; max-width: 1100px; }
-/* Headings bright */
-h1, h2 { color: #FFC107 !important; }
-h3 { color: #FFD54F !important; }
-/* Buttons */
+/* FORCE ALL STREAMLIT TEXT TO WHITE - FIXES DARK GREY BUG */
+.stMarkdown, .stMarkdown p, .stMarkdown span, .stMarkdown div, .stText, div[data-testid="stMarkdownContainer"] p { color: #FFFFFF !important; }
+h1, h2, h3, h4 { color: #FFC107 !important; }
+/* st.subheader / st.write fix - make them WHITE too */
+div[data-testid="stMarkdownContainer"] h3 { color: #FFC107 !important; }
 .stButton > button { background-color: #FF6D00 !important; color: #FFFFFF !important; font-size: 18px !important; font-weight: 800 !important; padding: 14px 18px !important; border-radius: 14px !important; border: none !important; width: 100%; }
 div[data-testid="stButton"] > button[kind="primary"] { background-color: #00C853 !important; }
-/* Inputs - white bg, black text - always visible */
 .stTextInput input, .stNumberInput input { background-color: #FFFFFF !important; color: #000000 !important; font-size: 18px !important; border-radius: 12px !important; min-height: 52px !important; -webkit-text-fill-color: #000000 !important; }
 .stTextInput label, .stNumberInput label, .stSelectbox label, .stDateInput label { color: #FFD54F !important; font-weight: 800 !important; font-size: 16px !important; }
 div[data-baseweb="select"] { background-color: #FFFFFF !important; }
 div[data-baseweb="select"] * { color: #000000 !important; }
 div[data-baseweb="popover"], div[data-baseweb="menu"], div[data-baseweb="option"] { background-color: #FFFFFF !important; color: #000000 !important; }
-/* Tabs */
 .stTabs [data-baseweb="tab"] { font-size: 17px !important; font-weight: 800 !important; color: #FFD54F !important; }
 .stTabs [aria-selected="true"] { background-color: #FF6D00 !important; color: #FFFFFF !important; border-radius: 12px 12px 0 0 !important; }
-/* Sidebar */
 section[data-testid="stSidebar"] { background-color: #000000 !important; }
 section[data-testid="stSidebar"] label { color: #FFD54F !important; }
 section[data-testid="stSidebar"] div[data-baseweb="select"] { background-color: #FFFFFF !important; }
 section[data-testid="stSidebar"] div[data-baseweb="select"] * { color: #000000 !important; }
 pre { background-color: #FFFFFF !important; } pre code, pre span { color: #000000 !important; }
+/* Alerts - black text on light bg */
+div[data-testid="stAlert"] { background-color: #FFF3E0 !important; }
+div[data-testid="stAlert"] p, div[data-testid="stAlert"] span { color: #000000 !important; }
 </style>
 """, unsafe_allow_html=True)
 
-# ===== HELPERS - ALL TEXT IS BRIGHT WHITE / GOLD ON BLACK - NEVER DARK =====
+# ===== HELPERS - ALL BRIGHT =====
 def W(text, size=16, color="#FFFFFF", bold=False):
     b="font-weight:900;" if bold else "font-weight:600;"
-    st.markdown(f"<p style='color:{color} !important;font-size:{size}px;{b}margin:4px 0'>{text}</p>", unsafe_allow_html=True)
+    st.markdown(f"<p style='color:{color} !important;font-size:{size}px;{b}margin:6px 0'>{text}</p>", unsafe_allow_html=True)
+def TITLE(text):
+    # GOLD TITLE - NEVER DARK
+    st.markdown(f"<h2 style='color:#FFC107 !important;font-size:22px;font-weight:900;margin:10px 0'>{text}</h2>", unsafe_allow_html=True)
+def SUBTITLE(text):
+    st.markdown(f"<h3 style='color:#FFD54F !important;font-size:18px;font-weight:800;margin:8px 0'>{text}</h3>", unsafe_allow_html=True)
 def KPI(label, value, color="#FFC107", sub=""):
     st.markdown(f"""<div style="background-color:#000000;border:2px solid {color};border-radius:18px;padding:16px 12px;text-align:center"><div style="color:#FFD54F;font-size:13px;font-weight:800;letter-spacing:1px">{label}</div><div style="color:#FFFFFF;font-size:36px;font-weight:900;line-height:1.1;margin:6px 0">{value}</div><div style="color:#BBBBBB;font-size:12px">{sub}</div></div>""", unsafe_allow_html=True)
 def BIG(label, value, bg="#00C853"):
@@ -144,7 +139,6 @@ def YELLOW_ALERT(text):
 def BLUE_ALERT(text):
     st.markdown(f"<div style='background-color:#90CAF9 !important;border-radius:12px;padding:14px;color:#000000 !important;font-size:16px;font-weight:700'><span style='color:#000000 !important'>{text}</span></div>", unsafe_allow_html=True)
 
-# ===== TOP HEADER - DATE & TIME LIKE A PRO =====
 st.markdown(f"""<div style="background-color:#000000;border:2px solid #FFC107;border-radius:16px;padding:12px;text-align:center;margin-bottom:10px"><div style="font-size:30px;font-weight:900;color:#FFC107">🍺 TAVERNPRO <span style="color:#FFFFFF">SA</span></div><div style="color:#FFFFFF;font-size:14px;font-weight:700">📅 {now_str()} &nbsp;|&nbsp; SELL FAST • KNOW YOUR MONEY • NO PAPER</div></div>""", unsafe_allow_html=True)
 
 if "user" not in st.session_state: st.session_state.user=None
@@ -158,16 +152,14 @@ if "add_item_text" not in st.session_state: st.session_state.add_item_text=""
 if "selected_topup_id" not in st.session_state: st.session_state.selected_topup_id=None
 if "invoice_items" not in st.session_state: st.session_state.invoice_items=[]
 if "invoice_no" not in st.session_state: st.session_state.invoice_no=1001
-
 if st.session_state.staff_user: menu=st.sidebar.selectbox("Menu",["Staff Dashboard","Logout"])
 elif st.session_state.user: menu=st.sidebar.selectbox("Menu",["Dashboard","Logout"])
 else: menu=st.sidebar.selectbox("Menu",["Register Tavern","Tavern Login","Staff Login","Admin Login"])
-
 if menu=="Logout":
     st.session_state.user=None; st.session_state.staff_user=None; st.session_state.is_admin=False; st.session_state.basket=[]; st.session_state.basket_owner=[]; st.session_state.last_slip=""; st.session_state.last_slip_owner=""; st.session_state.add_item_text=""; st.session_state.selected_topup_id=None; st.session_state.invoice_items=[]; st.rerun()
 
 if menu=="Register Tavern":
-    W("📝 Register Your Tavern",22,"#FFC107",True)
+    TITLE("📝 Register Your Tavern")
     YELLOW_ALERT("STEP 1 - PAY FIRST: Pay R199 to get Token. | "+PAY_INFO)
     W("STEP 2 - Register After Payment | "+now_str(),15,"#FFFFFF")
     code=st.text_input("Invite Token").strip(); payref=st.text_input("Payment Reference").strip(); tname=st.text_input("Tavern Name"); phone=st.text_input("Phone"); owner=st.text_input("Owner Name"); pin=st.text_input("Create 4-digit PIN",type="password",max_chars=4)
@@ -182,7 +174,7 @@ if menu=="Register Tavern":
                 if ok: patch("invite_tokens",f"code=eq.{code}",{"is_used":True,"used_by":tname}); st.success("Welcome "+tname+"! Login with PIN "+pin)
                 else: st.error("Register failed")
 if menu=="Tavern Login":
-    W("🔑 Tavern Login (Owner)",22,"#FFC107",True)
+    TITLE("🔑 Tavern Login (Owner)")
     BLUE_ALERT(f"Login | {now_str()} | Enter Phone + 4-digit PIN")
     phone=st.text_input("Phone - e.g. 0761156354"); pin=st.text_input("PIN - 4 digits",type="password")
     if st.button("Login",type="primary"):
@@ -195,7 +187,7 @@ if menu=="Tavern Login":
             if str(ok.get("pin"))==str(pin).strip(): patch("taverns",f"id=eq.{ok.get('id')}",{"pin":hash_pin(pin)})
             st.session_state.user=ok; st.rerun()
 if menu=="Staff Login":
-    W("👥 Staff Login",22,"#FFC107",True)
+    TITLE("👥 Staff Login")
     BLUE_ALERT(f"Staff Login | {now_str()} | Tavern Phone + Your Phone + Your PIN")
     tp=st.text_input("Tavern Phone").strip(); sp=st.text_input("Your Staff Phone").strip(); spin=st.text_input("Your Staff PIN",type="password",max_chars=4).strip()
     if st.button("Staff Login",type="primary"):
@@ -213,14 +205,14 @@ if menu=="Staff Login":
                 if str(matched.get("pin"))==str(spin).strip(): patch("staff",f"id=eq.{matched.get('id')}",{"pin":hash_pin(spin)})
                 st.session_state.staff_user={**matched,"tavern":mt}; st.rerun()
 if menu=="Admin Login":
-    W("👑 Admin - Boss of ALL Taverns",22,"#FFC107",True)
+    TITLE("👑 Admin - Boss of ALL Taverns")
     W(f"Admin | {now_str()}",14,"#FFFFFF")
     pw=st.text_input("Admin Password",type="password")
     if st.button("Admin Login",type="primary"):
         if pw==ADMIN_PW: st.session_state.is_admin=True; st.rerun()
         else: st.error("Wrong password")
     if st.session_state.is_admin:
-        W("💰 MONEY BOARD - ALL TAVERNS",20,"#FFC107",True)
+        TITLE("💰 MONEY BOARD - ALL TAVERNS")
         alls=get("sales","select=*"); allt=get("taverns","select=*"); alltok=get("invite_tokens","select=*")
         tr=sum(float(s.get("total") or 0) for s in alls); td=sum(float(s.get("total") or 0) for s in alls if str(s.get("sale_date"))==str(date.today())); an=set(s.get("tavern_name") for s in alls if s.get("tavern_name"))
         c1,c2,c3,c4=st.columns(4)
@@ -230,12 +222,12 @@ if menu=="Admin Login":
         with c4: KPI("🟢 ACTIVE TAVERNS",str(len(an)),"#00BCD4")
         for name in an:
             ts=[s for s in alls if s.get("tavern_name")==name]; tot=sum(float(s.get("total") or 0) for s in ts); CARD(f"<b>🟢 {name}</b> | Total: <b>R{round(tot,2)}</b> | Sales: {len(ts)}")
-        W("🏪 All Taverns",18,"#FFC107",True)
+        TITLE("🏪 All Taverns")
         for tv in allt:
             b=tv.get("is_active")==False; col1,col2,col3=st.columns([3,1,1]); status="BLOCKED" if b else "Active"; W(f"{tv.get('name')} | {tv.get('phone')} | {tv.get('owner')} | {status}",15,"#FFFFFF")
             if col2.button("Unblock" if b else "Block",key=f"blk_{tv.get('id')}"): patch("taverns",f"id=eq.{tv.get('id')}",{"is_active":not b}); st.rerun()
             if col3.button("Delete",key=f"del_{tv.get('id')}"): dele("taverns",f"id=eq.{tv.get('id')}"); st.success("Deleted"); st.rerun()
-        W("🎟️ Create Invite Token - ONLY AFTER PAYMENT",18,"#FFC107",True)
+        TITLE("🎟️ Create Invite Token - ONLY AFTER PAYMENT")
         nc=st.text_input("New Token Code",value="00002"); nt=st.text_input("Tavern Name for Token"); nph=st.text_input("Phone for Token"); pay_conf=st.checkbox("I confirm this tavern PAID R199")
         if st.button("Create Token",type="primary"):
             if not pay_conf: st.error("Tick payment confirmation first!")
@@ -247,24 +239,24 @@ if menu=="Admin Login":
 
 if menu=="Staff Dashboard" and st.session_state.staff_user:
     su=st.session_state.staff_user; tv=su.get("tavern") or {}
-    W(f"Hi {su.get('name')} - {tv.get('name')}",22,"#FFC107",True)
+    TITLE(f"Hi {su.get('name')} - {tv.get('name')}")
     W(f"📅 {now_str()} | Role: {su.get('role')} | Your sales are recorded under YOUR name",14,"#FFFFFF")
     ms=get("stock",f"select=*&tavern_id=eq.{tv.get('id')}"); my=get("sales",f"select=*&tavern_id=eq.{tv.get('id')}")
     my_sales=[s for s in my if str(s.get("staff_name") or "")==str(su.get("name"))]; today_my=[s for s in my_sales if str(s.get("sale_date"))==str(date.today())]
     my_today_total=sum(float(s.get("total") or 0) for s in today_my); my_total=sum(float(s.get("total") or 0) for s in my_sales)
-    W("MY RECORD - "+str(su.get("name")),18,"#FFC107",True)
+    TITLE("MY RECORD - "+str(su.get("name")))
     k1,k2,k3=st.columns(3)
     with k1: KPI("💰 MY SALES TODAY",f"R{my_today_total:.2f}","#00C853")
     with k2: KPI("🧾 SALES TODAY",str(len(today_my)),"#FF6D00")
     with k3: KPI("🏆 MY TOTAL EVER",f"R{my_total:.2f}","#FFC107")
     BLUE_ALERT("Your Rating Today: "+rating_stars(my_today_total, my_today_total if my_today_total>0 else 1))
-    W("My Sales List",16,"#FFC107",True)
+    TITLE("My Sales List")
     for s in today_my: CARD(f"{s.get('item')} x{s.get('qty')} = R{s.get('total')} - by {s.get('staff_name') or su.get('name')}")
     if st.session_state.last_slip:
-        W("🧾 LAST SLIP - PRINT IT",16,"#FFC107",True); st.code(st.session_state.last_slip); print_slip_button(st.session_state.last_slip,key="staff1"); st.download_button("Download Slip",data=st.session_state.last_slip,file_name="slip.txt",mime="text/plain")
+        TITLE("🧾 LAST SLIP - PRINT IT"); st.code(st.session_state.last_slip); print_slip_button(st.session_state.last_slip,key="staff1"); st.download_button("Download Slip",data=st.session_state.last_slip,file_name="slip.txt",mime="text/plain")
     t1,t2,t3=st.tabs(["🛒 BASKET","⚡ Single Sell","📷 LIVE SCAN"])
     with t1:
-        W("Basket - Scan first, Pay once",16,"#FFC107",True)
+        TITLE("Basket - Scan first, Pay once")
         if ms:
             sel=st.selectbox("Pick Item",[x.get("item") for x in ms],key="b_sel"); sq=st.number_input("Qty",min_value=1,value=1,key="b_qty")
             if st.button("Add to Basket"):
@@ -292,7 +284,7 @@ if menu=="Staff Dashboard" and st.session_state.staff_user:
                 if cash<tot: st.error("Cash less!")
                 else: post("sales",{"tavern_id":tv.get("id"),"tavern_name":tv.get("name"),"item":sel,"qty":sq,"total":tot,"sale_date":str(date.today()),"staff_name":su.get("name")}); patch("stock",f"id=eq.{it.get('id')}",{"qty":max(0,int(it.get("qty") or 0)-sq)}); slip=make_slip(tv.get("name"),su.get("name"),[{"item":sel,"qty":sq,"price":float(it.get("price") or 0),"total":tot}],tot,cash,change); st.session_state.last_slip=slip; st.success("Recorded as "+str(su.get("name"))); st.rerun()
     with t3:
-        W("LIVE SCAN - Scan, Add to Basket, Then Pay in Basket Tab",16,"#FFC107",True); live_scanner("staff"); bc=st.text_input("Scan here OR paste LIVE SCAN number",key="sb").strip()
+        TITLE("LIVE SCAN - Scan, Add to Basket, Then Pay in Basket Tab"); live_scanner("staff"); bc=st.text_input("Scan here OR paste LIVE SCAN number",key="sb").strip()
         if bc:
             fnd=[x for x in ms if str(x.get("barcode") or "")==str(bc).strip()]
             if fnd:
@@ -308,7 +300,7 @@ if menu=="Staff Dashboard" and st.session_state.staff_user:
 if menu=="Dashboard" and st.session_state.user:
     u=st.session_state.user
     # ===== 1. DASHBOARDS ON TOP =====
-    W(f"Welcome {u.get('name')} - TAVERN OWNER 👑",22,"#FFC107",True)
+    TITLE(f"Welcome {u.get('name')} - TAVERN OWNER 👑")
     W(f"📅 {now_str()} | Tavern: {u.get('name')} | Owner: {u.get('owner')} | Phone: {u.get('phone')}",14,"#FFFFFF")
     my_sales=get("sales",f"select=*&tavern_id=eq.{u.get('id')}"); my_stock=get("stock",f"select=*&tavern_id=eq.{u.get('id')}"); my_staff=get("staff",f"select=*&tavern_id=eq.{u.get('id')}")
     mt=sum(float(s.get("total") or 0) for s in my_sales); today_sales=[s for s in my_sales if str(s.get("sale_date"))==str(date.today())]; mtd=sum(float(s.get("total") or 0) for s in today_sales); sv=sum(float(s.get("price") or 0)*max(0,int(s.get("qty") or 0)) for s in my_stock)
@@ -319,21 +311,22 @@ if menu=="Dashboard" and st.session_state.user:
     low=[s for s in my_stock if int(s.get("qty") or 0)<=5]
     if low: YELLOW_ALERT(f"🚨 LOW STOCK - {len(low)} items running out: "+", ".join([str(x.get('item')) for x in low]))
     if st.session_state.last_slip_owner:
-        W("🧾 LAST SLIP - PRINT IT",16,"#FFC107",True); st.code(st.session_state.last_slip_owner); print_slip_button(st.session_state.last_slip_owner,key="owner1")
-    # ===== 2. GRAPHS BELOW DASHBOARDS - LIKE YOU ASKED =====
-    W("📊 GRAPHS - See Your Money",18,"#FFC107",True)
-    W(f"📅 {now_str()}",13,"#BBBBBB")
+        TITLE("🧾 LAST SLIP - PRINT IT"); st.code(st.session_state.last_slip_owner); print_slip_button(st.session_state.last_slip_owner,key="owner1")
+    # ===== 2. GRAPHS BELOW DASHBOARDS - DIRECTLY BELOW =====
+    TITLE("📊 GRAPHS - See Your Money")
+    W(f"📅 {now_str()} | Graphs update after every sale",13,"#BBBBBB")
     if my_sales:
         df=pd.DataFrame(my_sales)
-        W("Sales per Item - Which drink sells most?",15,"#FFFFFF",True); st.bar_chart(df.groupby("item")["total"].sum())
-        W("Sales per Day - Are you growing?",15,"#FFFFFF",True); st.line_chart(df.groupby("sale_date")["total"].sum())
+        SUBTITLE("Sales per Item - Which drink sells most?"); st.bar_chart(df.groupby("item")["total"].sum())
+        SUBTITLE("Sales per Day - Are you growing?"); st.line_chart(df.groupby("sale_date")["total"].sum())
     else: W("No sales yet - Sell something and graph will show here.",14,"#FFFFFF")
     if my_stock:
-        df2=pd.DataFrame(my_stock); W("Stock Left - What is left in tavern?",15,"#FFFFFF",True); st.bar_chart(df2.set_index("item")["qty"])
+        df2=pd.DataFrame(my_stock); SUBTITLE("Stock Left - What is left in tavern?"); st.bar_chart(df2.set_index("item")["qty"])
     # ===== 3. TABS BELOW GRAPHS =====
     tab1,tab2,tab3,tab4,tab5,tab6,tab7,tab8=st.tabs(["📦 Stock","🛒 Basket Till","🧾 Sales","👥 Staff + Rating","📷 LIVE SCAN","💳 Payment","👀 Staff Accountability","🧾 INVOICE + VAT"])
     with tab1:
-        W("Add Stock - Type, TAP, Add On Top",16,"#FFC107",True); BLUE_ALERT("Type 2-3 letters, TAP item, then type how many you bought - it ADDS on top of old stock. No duplicate.")
+        TITLE("Add Stock - Type, TAP, Add On Top")
+        BLUE_ALERT("Type 2-3 letters, TAP item, then type how many you bought - it ADDS on top of old stock. No duplicate.")
         item_typed=st.text_input("Item - Type 2-3 letters only",value=st.session_state.add_item_text,key="item_typing_box"); st.session_state.add_item_text=item_typed
         topup_item=None
         if st.session_state.selected_topup_id:
@@ -368,7 +361,7 @@ if menu=="Dashboard" and st.session_state.user:
                         if ok: st.session_state.add_item_text=""; st.success("Added NEW!"); st.rerun()
                         else: st.error("Add failed - check Supabase")
         if st.button("🧹 Clear Typing Box"): st.session_state.add_item_text=""; st.session_state.selected_topup_id=None; st.rerun()
-        st.divider(); W(f"Your Stock - {len(my_stock)} items | {now_str()}",16,"#FFC107",True)
+        st.divider(); TITLE(f"Your Stock - {len(my_stock)} items | {now_str()}")
         for s in my_stock:
             qty=int(s.get("qty") or 0); color="#FF5252" if qty<=5 else "#69F0AE"; label="🔴 LOW" if qty<=5 else "🟢 OK"; c1,c2,c3=st.columns([3,1,1])
             c1.markdown(f"<div style='background-color:#1E1E1E;border:1px solid #444;border-radius:12px;padding:10px;color:#FFFFFF'><b style='color:#FFFFFF'>{s.get('item')}</b> - Qty: <b style='color:{color}'>{qty} {label}</b> <span style='color:#FFFFFF'>| Sell: R{s.get('price')} | Barcode: {s.get('barcode') or ''}</span></div>",unsafe_allow_html=True)
@@ -379,7 +372,7 @@ if menu=="Dashboard" and st.session_state.user:
             val=float(s.get("price") or 0)*max(0,int(s.get("qty") or 0)); w.writerow([u.get("name"),s.get("item"),s.get("barcode") or "",s.get("qty"),s.get("cost"),s.get("price"),val])
         st.download_button("Download Stock CSV",data=buf.getvalue(),file_name="stock.csv",mime="text/csv")
     with tab2:
-        W("Basket Till",16,"#FFC107",True); BLUE_ALERT(f"Owner sales recorded as OWNER | {now_str()}")
+        TITLE("Basket Till"); BLUE_ALERT(f"Owner sales recorded as OWNER | {now_str()}")
         if my_stock:
             sel=st.selectbox("Pick Item",[x.get("item") for x in my_stock],key="ob_sel"); sq=st.number_input("Qty",min_value=1,value=1,key="ob_qty")
             if st.button("Add to Basket"):
@@ -401,10 +394,10 @@ if menu=="Dashboard" and st.session_state.user:
                         slip=make_slip(u.get("name"),u.get("owner"),st.session_state.basket_owner,btot,cash,ch); st.session_state.last_slip_owner=slip; st.success("Paid!"); st.session_state.basket_owner=[]; st.rerun()
                 if st.button("Clear Basket"): st.session_state.basket_owner=[]; st.rerun()
     with tab3:
-        W("Sales - Today + All",16,"#FFC107",True); W(f"📅 {now_str()}",14,"#FFFFFF")
+        TITLE("Sales - Today + All"); W(f"📅 {now_str()}",14,"#FFFFFF")
         for sa in my_sales: CARD(f"{sa.get('sale_date')} - {sa.get('item')} x{sa.get('qty')} = R{sa.get('total')} - by {sa.get('staff_name') or 'Unknown'}")
     with tab4:
-        W("Staff + Rating - WHO IS WORKING?",16,"#FFC107",True); W(f"📅 {now_str()}",14,"#FFFFFF")
+        TITLE("Staff + Rating - WHO IS WORKING?"); W(f"📅 {now_str()}",14,"#FFFFFF")
         staff_totals={}
         for s in my_sales:
             nm=s.get("staff_name") or "Unknown"; staff_totals[nm]=staff_totals.get(nm,0)+float(s.get("total") or 0)
@@ -415,12 +408,12 @@ if menu=="Dashboard" and st.session_state.user:
         for nm,tot in staff_totals.items():
             names=[s.get("name") for s in my_staff]
             if nm not in names: W(str(nm)+" - Sales Total: R"+str(round(tot,2))+" | "+rating_stars(tot,max_total),14,"#FFFFFF")
-        st.divider(); W("Add Staff",16,"#FFC107",True); sn=st.text_input("Staff Name"); sr=st.text_input("Role"); sph=st.text_input("Staff Phone"); spn=st.text_input("Staff PIN",type="password",max_chars=4)
+        st.divider(); TITLE("Add Staff"); sn=st.text_input("Staff Name"); sr=st.text_input("Role"); sph=st.text_input("Staff Phone"); spn=st.text_input("Staff PIN",type="password",max_chars=4)
         if st.button("Add Staff",type="primary"):
             ok=post("staff",{"tavern_id":u.get("id"),"tavern_name":u.get("name"),"name":sn,"role":sr,"phone":sph,"pin":hash_pin(spn)})
             if ok: st.success("Staff added! PIN: "+spn); st.rerun()
     with tab5:
-        W("LIVE SCAN - Owner",16,"#FFC107",True); W(f"📅 {now_str()}",14,"#FFFFFF"); live_scanner("owner"); bc=st.text_input("Scan here - Paste number from phone camera",key="obc")
+        TITLE("LIVE SCAN - Owner"); W(f"📅 {now_str()}",14,"#FFFFFF"); live_scanner("owner"); bc=st.text_input("Scan here - Paste number from phone camera",key="obc")
         if bc:
             fnd=[x for x in my_stock if str(x.get("barcode") or "")==str(bc).strip()]
             if fnd:
@@ -429,25 +422,25 @@ if menu=="Dashboard" and st.session_state.user:
                     tot=float(f.get("price") or 0)*q2; owner_name=str(u.get("owner"))+" (Owner)"; post("sales",{"tavern_id":u.get("id"),"tavern_name":u.get("name"),"item":f.get("item"),"qty":q2,"total":tot,"sale_date":str(date.today()),"staff_name":owner_name}); patch("stock",f"id=eq.{f.get('id')}",{"qty":max(0,int(f.get("qty") or 0)-q2)}); st.success("Sale recorded!"); st.rerun()
             else: st.warning("Barcode NOT in Stock")
     with tab6:
-        W("Payment & Addressing",16,"#FFC107",True); W(f"Tavern: {u.get('name')} | Phone: {u.get('phone')} | {now_str()}",14,"#FFFFFF")
+        TITLE("Payment & Addressing"); W(f"Tavern: {u.get('name')} | Phone: {u.get('phone')} | {now_str()}",14,"#FFFFFF")
         opts=["Cash","Card","EFT / Bank Transfer","PayFast","SnapScan / Zapper"]; pm=st.selectbox("Payment Method",opts); addr=st.text_input("Tavern Address",value=u.get("tavern_address") or ""); bn=st.text_input("Bank Name",value=u.get("bank_name") or ""); an=st.text_input("Account Number",value=u.get("acc_no") or ""); ah=st.text_input("Account Holder",value=u.get("acc_holder") or ""); br=st.text_input("Branch Code",value=u.get("branch_code") or ""); vat_no=st.text_input("VAT Number (if registered, else leave blank)",value=u.get("vat_no") or "")
         if st.button("Save Payment Details",type="primary"):
             ok=patch("taverns",f"id=eq.{u.get('id')}",{"tavern_address":addr,"pay_method":pm,"bank_name":bn,"acc_no":an,"acc_holder":ah,"branch_code":br,"vat_no":vat_no})
             if ok: st.success("Saved!"); st.rerun()
             else: st.error("Save FAILED - VAT column may not exist yet, try again without VAT number")
     with tab7:
-        W("Staff Accountability - FULL RECORD",16,"#FFC107",True); YELLOW_ALERT(f"Every sale shows WHO sold it. If cash is short, check who was on till. | {now_str()}")
+        TITLE("Staff Accountability - FULL RECORD"); YELLOW_ALERT(f"Every sale shows WHO sold it. If cash is short, check who was on till. | {now_str()}")
         names=["All"]+list(dict.fromkeys([s.get("staff_name") or "Unknown" for s in my_sales])); filt=st.selectbox("Filter by Staff",names); filt_sales=[s for s in my_sales if filt=="All" or str(s.get("staff_name") or "Unknown")==filt]
         for s in filt_sales: CARD(f"{s.get('sale_date')} | {s.get('staff_name') or 'Unknown'} sold {s.get('item')} x{s.get('qty')} = R{s.get('total')}")
         buf2=io.StringIO(); w2=csv.writer(buf2); w2.writerow(["Date","Staff","Item","Qty","Total","Tavern"])
         for s in filt_sales: w2.writerow([s.get("sale_date"),s.get("staff_name") or "Unknown",s.get("item"),s.get("qty"),s.get("total"),u.get("name")])
         st.download_button("Download Staff Records CSV",data=buf2.getvalue(),file_name="staff_records.csv",mime="text/csv")
-        W("Rate Staff Yourself",16,"#FFC107",True)
+        TITLE("Rate Staff Yourself")
         for sf in my_staff:
             rate=st.selectbox("Rate "+str(sf.get("name")),["⭐","⭐⭐","⭐⭐⭐","⭐⭐⭐⭐","⭐⭐⭐⭐⭐"],key=f"rate_{sf.get('id')}"); note=st.text_input("Note for "+str(sf.get("name")),key=f"note_{sf.get('id')}")
             if st.button("Save Rating for "+str(sf.get("name")),key=f"saverate_{sf.get('id')}"): st.success("Saved: "+str(sf.get("name"))+" = "+rate+" | Note: "+note)
     with tab8:
-        W("🧾 INVOICE + VAT - For Customers Who Need Invoice",16,"#FFC107",True); BLUE_ALERT(f"For bulk customers - stokvel, party, funeral. Prices include VAT 15%. | {now_str()}")
+        TITLE("🧾 INVOICE + VAT - For Customers Who Need Invoice"); BLUE_ALERT(f"For bulk customers - stokvel, party, funeral. Prices include VAT 15%. | {now_str()}")
         cust_name=st.text_input("Customer Name",value=""); cust_phone=st.text_input("Customer Phone"); inv_date=st.date_input("Invoice Date",value=date.today())
         if my_stock:
             sel_inv=st.selectbox("Pick Item for Invoice",[x.get("item") for x in my_stock],key="inv_sel"); q_inv=st.number_input("Qty for Invoice",min_value=1,value=1,key="inv_qty")
@@ -475,7 +468,7 @@ if menu=="Dashboard" and st.session_state.user:
                 if c_inv2.button("Clear Invoice"): st.session_state.invoice_items=[]; st.rerun()
     # ===== 4. PRINTERS AT BOTTOM =====
     st.divider()
-    W("🖨️ PRINT CENTRE - At The Bottom",20,"#FFC107",True)
+    TITLE("🖨️ PRINT CENTRE - At The Bottom")
     W(f"📅 {now_str()} | Tavern: {u.get('name')} | Print when you are done for the day",14,"#FFFFFF")
     print_day_report_button(u.get("name"), today_sales, my_stock, mtd, key="owner_day_bottom")
     st.markdown("<div style='height:12px'></div>",unsafe_allow_html=True)
